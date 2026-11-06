@@ -70,7 +70,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const storeId = activeStoreId;
     const [{ data: nextProducts }, { data: nextInvoices }, { data: nextSummary }, { data: nextPaymentSummary }] = await Promise.all([
       client.from("products").select("*").eq("store_id", storeId).eq("active", true).order("name"),
-      client.from("invoices").select("id,invoice_no,customer_name,total,payment_mode,status,created_at").eq("store_id", storeId).order("created_at", { ascending: false }).limit(50),
+      client.from("invoices").select("id,invoice_no,customer_name,prescribed_by,address,total,payment_mode,status,created_at").eq("store_id", storeId).order("created_at", { ascending: false }).limit(50),
       client.rpc("sales_summary", {
         from_date: new Date(new Date().setDate(new Date().getDate() - 30)).toISOString().slice(0, 10),
         to_date: new Date().toISOString().slice(0, 10),

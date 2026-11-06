@@ -21,6 +21,8 @@ export default function AdminInvoicesPage() {
     id: string;
     invoice_no: string;
     customer_name: string | null;
+    prescribed_by: string | null;
+    address: string | null;
     payment_mode: string;
     subtotal: number;
     discount_percent: number;
@@ -72,8 +74,18 @@ export default function AdminInvoicesPage() {
       pdf.setFont("helvetica", "normal");
       pdf.text(`Invoice: ${invoice.invoice_no}`, right, y, { align: "right" });
       pdf.text(`Date: ${new Date(invoice.created_at).toLocaleString("en-IN")}`, left, y + 6);
+      let detailsBottom = y + 6;
+      if (invoice.prescribed_by) {
+        pdf.text(`Prescribed by: ${invoice.prescribed_by}`, left, y + 13);
+        detailsBottom = y + 13;
+      }
+      if (invoice.address) {
+        const addressLines = pdf.splitTextToSize(`Address: ${invoice.address}`, 95);
+        pdf.text(addressLines, left, y + 20);
+        detailsBottom = y + 20 + (addressLines.length - 1) * 4;
+      }
       pdf.text(`Payment: ${invoice.payment_mode}`, right, y + 6, { align: "right" });
-      y += 14;
+      y = detailsBottom + 8;
       pdf.line(left, y, right, y);
       y += 6;
       pdf.setFont("helvetica", "bold");
@@ -145,7 +157,7 @@ export default function AdminInvoicesPage() {
     end.setDate(end.getDate() + 1);
     const { data, error: queryError } = await client
       .from("invoices")
-      .select("id,invoice_no,customer_name,payment_mode,subtotal,discount_percent,tax_total,total,status,created_at")
+      .select("id,invoice_no,customer_name,prescribed_by,address,payment_mode,subtotal,discount_percent,tax_total,total,status,created_at")
       .eq("store_id", profile.active_store_id)
       .gte("created_at", start.toISOString())
       .lt("created_at", end.toISOString())

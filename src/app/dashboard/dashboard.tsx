@@ -17,8 +17,9 @@ function Dashboard({
   invoices: Invoice[];
   products: Product[];
   ownerName?: string | null;
-  paymentSummary: PaymentSummary[];
+  paymentSummary?: PaymentSummary[];
 }) {
+  const payments = paymentSummary ?? [];
   const low = products.filter((p) => p.stock <= 10);
   const chart = invoices
     .slice(0, 7)
@@ -146,15 +147,15 @@ function Dashboard({
           <h2 className="font-semibold">Payment type breakdown</h2>
           <p className="text-sm text-slate-500">Active sales from the last 30 days</p>
           <div className="grid gap-4 md:grid-cols-[190px_1fr] md:items-center">
-            <div className="h-48"><ResponsiveContainer><PieChart><Pie data={paymentSummary} innerRadius={52} outerRadius={74} dataKey="sales_total" nameKey="payment_mode" strokeWidth={0}><Cell fill="#2563eb" /><Cell fill="#8b5cf6" /><Cell fill="#10b981" /></Pie><Tooltip formatter={(value) => inr(Number(value))} /></PieChart></ResponsiveContainer></div>
-            <div className="space-y-2 text-sm">{paymentSummary.map((item, index) => <div key={item.payment_mode} className="flex items-center justify-between"><span><span className="mr-2 inline-block h-2.5 w-2.5 rounded-full" style={{ backgroundColor: ["#2563eb", "#8b5cf6", "#10b981"][index % 3] }} />{item.payment_mode}</span><b>{inr(Number(item.sales_total))}</b></div>)}{!paymentSummary.length && <p className="text-slate-500">No payment data for this period.</p>}</div>
+            <div className="h-48"><ResponsiveContainer><PieChart><Pie data={payments} innerRadius={52} outerRadius={74} dataKey="sales_total" nameKey="payment_mode" strokeWidth={0}><Cell fill="#2563eb" /><Cell fill="#8b5cf6" /><Cell fill="#10b981" /></Pie><Tooltip formatter={(value) => inr(Number(value))} /></PieChart></ResponsiveContainer></div>
+            <div className="space-y-2 text-sm">{payments.map((item, index) => <div key={item.payment_mode} className="flex items-center justify-between"><span><span className="mr-2 inline-block h-2.5 w-2.5 rounded-full" style={{ backgroundColor: ["#2563eb", "#8b5cf6", "#10b981"][index % 3] }} />{item.payment_mode}</span><b>{inr(Number(item.sales_total))}</b></div>)}{!payments.length && <p className="text-slate-500">No payment data for this period.</p>}</div>
           </div>
         </div>
         <div className="rounded-2xl border border-amber-200 bg-white p-5 shadow-sm dark:border-amber-900 dark:bg-slate-900">
           <h2 className="font-semibold">Sales by payment type</h2>
           <p className="text-sm text-slate-500">Compare revenue across payment methods</p>
           <div className="mt-4 h-48">
-            {paymentSummary.length ? <ResponsiveContainer><BarChart data={paymentSummary} layout="vertical" margin={{ left: 8, right: 12 }}><CartesianGrid horizontal={false} stroke="#e2e8f0" /><XAxis type="number" axisLine={false} tickLine={false} tickFormatter={(value) => `₹${value}`} /><YAxis type="category" dataKey="payment_mode" axisLine={false} tickLine={false} width={48} /><Tooltip formatter={(value) => inr(Number(value))} /><Bar dataKey="sales_total" fill="#f59e0b" radius={[0, 5, 5, 0]} /></BarChart></ResponsiveContainer> : <div className="grid h-full place-items-center text-sm text-slate-500">No payment data for this period.</div>}
+            {payments.length ? <ResponsiveContainer><BarChart data={payments} layout="vertical" margin={{ left: 8, right: 12 }}><CartesianGrid horizontal={false} stroke="#e2e8f0" /><XAxis type="number" axisLine={false} tickLine={false} tickFormatter={(value) => `₹${value}`} /><YAxis type="category" dataKey="payment_mode" axisLine={false} tickLine={false} width={48} /><Tooltip formatter={(value) => inr(Number(value))} /><Bar dataKey="sales_total" fill="#f59e0b" radius={[0, 5, 5, 0]} /></BarChart></ResponsiveContainer> : <div className="grid h-full place-items-center text-sm text-slate-500">No payment data for this period.</div>}
           </div>
         </div>
       </div>

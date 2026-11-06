@@ -63,8 +63,16 @@ function History({
     pdf.setFont("helvetica", "normal");
     pdf.text(`Invoice: ${invoice.invoice_no}`, right, y, { align: "right" });
     pdf.text(`Date: ${new Date(invoice.created_at).toLocaleString("en-IN")}`, left, y + 7);
+    let detailsBottom = y + 7;
+    if (invoice.prescribed_by) pdf.text(`Prescribed by: ${invoice.prescribed_by}`, left, y + 14);
+    if (invoice.prescribed_by) detailsBottom = y + 14;
+    if (invoice.address) {
+      const addressLines = pdf.splitTextToSize(`Address: ${invoice.address}`, 95);
+      pdf.text(addressLines, left, y + 21);
+      detailsBottom = y + 21 + (addressLines.length - 1) * 4;
+    }
     pdf.text(`Payment: ${invoice.payment_mode}`, right, y + 7, { align: "right" });
-    y += 15;
+    y = detailsBottom + 8;
     pdf.line(left, y, right, y);
     y += 6;
     pdf.setFont("helvetica", "bold");
@@ -120,7 +128,7 @@ function History({
     if (!client) return;
     const [{ data, error }, { data: invoiceDetails, error: invoiceError }, { data: settings, error: settingsError }] = await Promise.all([
       client.from("invoice_items").select("product_id,product_name,hsn_code,gst_rate,price,quantity,taxable_value,cgst,sgst,line_total").eq("invoice_id", invoice.id),
-      client.from("invoices").select("subtotal,discount_percent").eq("id", invoice.id).single(),
+      client.from("invoices").select("subtotal,discount_percent,prescribed_by,address").eq("id", invoice.id).single(),
       client.from("store_settings").select("address,gstin,drug_licence_no,invoice_footer").maybeSingle(),
     ]);
     if (error || invoiceError || settingsError) alert((error || invoiceError || settingsError)?.message);

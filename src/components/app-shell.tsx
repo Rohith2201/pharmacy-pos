@@ -5,7 +5,6 @@ import Link from "next/link";
 import { BarChart3, Bell, Building2, ChevronDown, FileText, LayoutDashboard, LogOut, Menu, Moon, Package, Settings, ShoppingCart, Sparkles, Sun, X, History, ClipboardList } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useApp } from "@/components/app-provider";
-import { Login } from "@/components/login";
 
 const navigation = [
   ["Dashboard", LayoutDashboard, "/dashboard"],
@@ -51,7 +50,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       : navigation.find(([, , href]) => href === pathname)?.[0] || "Dashboard";
 
   useEffect(() => {
-    if (!loading && loggedIn && profile && pathname === "/") {
+    if (loading) return;
+    if (!loggedIn && pathname !== "/sign-in") {
+      router.replace("/sign-in");
+    } else if (loggedIn && profile && (pathname === "/" || pathname === "/sign-in")) {
       router.replace(profile.role === "admin" ? "/admin/dashboard" : "/dashboard");
     }
   }, [loading, loggedIn, pathname, profile, router]);
@@ -78,6 +80,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     : profile?.role === "billing"
       ? billingNavigation
       : navigation;
+
+  if (pathname === "/sign-in") return <>{children}</>;
 
   return (
     <div className={dark ? "dark" : ""}>
@@ -162,13 +166,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             {children}
           </div>
         </main>
-        {(!loggedIn || loading) && (
+        {loading && (
           <div className="fixed inset-0 z-40 grid place-items-center bg-slate-50 p-5 dark:bg-slate-950">
-            {loading ? (
-              <p className="text-slate-500">Loading your store...</p>
-            ) : (
-              <Login onLogin={() => void refresh()} />
-            )}
+            <p className="text-slate-500">Loading your store...</p>
           </div>
         )}
       </div>

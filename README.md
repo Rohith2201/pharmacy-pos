@@ -5,7 +5,7 @@ Next.js App Router starter for an Indian retail store selling Medical and Fancy 
 ## Run locally
 
 1. Create a Supabase project.
-2. Run the SQL files in `supabase/migrations/` in filename order in the Supabase SQL editor. Migration `010_billing_own_invoice_access.sql` keeps invoice history scoped to the billing user who created each bill, while owners and admins can view all invoices in their store. Migration `011_payment_summary_dashboard.sql` enables payment-type dashboard charts.
+2. Run the SQL files in `supabase/migrations/` in filename order in the Supabase SQL editor. Migration `010_billing_own_invoice_access.sql` keeps invoice history scoped to the billing user who created each bill, while owners and admins can view all invoices in their store. Migration `011_payment_summary_dashboard.sql` enables payment-type dashboard charts. Migration `012_invoice_prescription_address.sql` adds prescribed-by and address details to invoices.
 3. Copy `.env.example` to `.env.local` and add the project URL and anon key.
 4. Run `npm run dev`.
 

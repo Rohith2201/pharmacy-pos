@@ -1,9 +1,11 @@
  "use client";
 
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useCallback, useMemo, useState } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, Plus, Search } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase";
 import { Product, inr } from "@/components/shared";
+import { BarcodeScanner } from "@/components/barcode-scanner";
+import { ProductLabelScanner } from "@/components/product-label-scanner";
 
 export
 function Products({
@@ -30,6 +32,11 @@ function Products({
   const [stock, setStock] = useState("");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
+  const handleLabelDetected = useCallback((result: { batch?: string; manufacturingDate?: string; expiryDate?: string }) => {
+    if (result.batch) setBatch(result.batch);
+    if (result.manufacturingDate) setManufacturingDate(result.manufacturingDate);
+    if (result.expiryDate) setExpiryDate(result.expiryDate);
+  }, []);
   const list = products.filter(
     (p) =>
       p.name.toLowerCase().includes(search.toLowerCase()) ||
@@ -109,22 +116,19 @@ function Products({
             placeholder="Product name"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            className="rounded-lg border p-2.5 dark:border-slate-700 dark:bg-slate-800"
+            className="h-11 rounded-lg border px-3 dark:border-slate-700 dark:bg-slate-800"
           />
           <input
             required
             placeholder="Company / manufacturer"
             value={company}
             onChange={(e) => setCompany(e.target.value)}
-            className="rounded-lg border p-2.5 dark:border-slate-700 dark:bg-slate-800"
+            className="h-11 rounded-lg border px-3 dark:border-slate-700 dark:bg-slate-800"
           />
-          <input
-            required
-            placeholder="Batch number"
-            value={batch}
-            onChange={(e) => setBatch(e.target.value)}
-            className="rounded-lg border p-2.5 dark:border-slate-700 dark:bg-slate-800"
-          />
+          <div className="flex gap-2">
+            <input required placeholder="Batch number" value={batch} onChange={(e) => setBatch(e.target.value)} className="h-11 min-w-0 flex-1 rounded-lg border px-3 dark:border-slate-700 dark:bg-slate-800" />
+            <ProductLabelScanner onDetected={handleLabelDetected} />
+          </div>
           <label className="text-sm text-slate-500">
             Manufacturing date
             <input
@@ -132,7 +136,7 @@ function Products({
               type="date"
               value={manufacturingDate}
               onChange={(e) => setManufacturingDate(e.target.value)}
-              className="mt-1 w-full rounded-lg border p-2.5 text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+              className="mt-1 h-11 w-full rounded-lg border px-3 text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
             />
           </label>
           <label className="text-sm text-slate-500">
@@ -143,7 +147,7 @@ function Products({
               min={manufacturingDate}
               value={expiryDate}
               onChange={(e) => setExpiryDate(e.target.value)}
-              className="mt-1 w-full rounded-lg border p-2.5 text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+              className="mt-1 h-11 w-full rounded-lg border px-3 text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
             />
           </label>
           <select
@@ -153,7 +157,7 @@ function Products({
               setCategory(nextCategory);
               setGstRate(nextCategory === "Medical" ? "5" : "18");
             }}
-            className="rounded-lg border p-2.5 dark:border-slate-700 dark:bg-slate-800"
+            className="h-11 rounded-lg border px-3 dark:border-slate-700 dark:bg-slate-800"
           >
             <option value="Medical">Medical</option>
             <option value="Fancy">Fancy</option>
@@ -167,22 +171,25 @@ function Products({
             placeholder="GST %"
             value={gstRate}
             onChange={(e) => setGstRate(e.target.value)}
-            className="rounded-lg border p-2.5 dark:border-slate-700 dark:bg-slate-800"
+            className="h-11 rounded-lg border px-3 dark:border-slate-700 dark:bg-slate-800"
           />
-          <input
-            required
-            placeholder="Barcode"
-            value={barcode}
-            onChange={(e) => setBarcode(e.target.value)}
-            className="rounded-lg border p-2.5 dark:border-slate-700 dark:bg-slate-800"
-          />
+          <div className="flex gap-2">
+            <input
+              required
+              placeholder="Barcode"
+              value={barcode}
+              onChange={(e) => setBarcode(e.target.value)}
+              className="h-11 min-w-0 flex-1 rounded-lg border px-3 dark:border-slate-700 dark:bg-slate-800"
+            />
+            <BarcodeScanner onDetected={setBarcode} />
+          </div>
           <input
             required
             type="number"
             placeholder="Price"
             value={price}
             onChange={(e) => setPrice(e.target.value)}
-            className="rounded-lg border p-2.5 dark:border-slate-700 dark:bg-slate-800"
+            className="h-11 rounded-lg border px-3 dark:border-slate-700 dark:bg-slate-800"
           />
           <input
             required
@@ -190,9 +197,9 @@ function Products({
             placeholder="Stock"
             value={stock}
             onChange={(e) => setStock(e.target.value)}
-            className="rounded-lg border p-2.5 dark:border-slate-700 dark:bg-slate-800"
+            className="h-11 rounded-lg border px-3 dark:border-slate-700 dark:bg-slate-800"
           />
-          <button className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white sm:col-span-2 lg:col-span-4 dark:bg-white dark:text-slate-900">
+          <button className="h-11 rounded-lg bg-slate-900 px-4 text-sm font-semibold text-white sm:col-span-2 lg:col-span-4 dark:bg-white dark:text-slate-900">
             Save product
           </button>
         </form>

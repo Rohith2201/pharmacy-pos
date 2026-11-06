@@ -1,9 +1,15 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { FileText, PackageCheck, Search, ShoppingCart, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Camera, FileText, PackageCheck, Search, ShoppingCart, X } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase";
 import { CartLine, Product, inr } from "@/components/shared";
+
+type BarcodeDetectorLike = {
+  detect: (source: HTMLVideoElement) => Promise<Array<{ rawValue: string }>>;
+};
+type BarcodeDetectorConstructor = new (options?: { formats?: string[] }) => BarcodeDetectorLike;
+type BarcodeWindow = Window & { BarcodeDetector?: BarcodeDetectorConstructor };
 
 export function Billing({
   products,
@@ -19,8 +25,14 @@ export function Billing({
   const [mode, setMode] = useState<"Cash" | "UPI" | "Card">("UPI");
   const [customer, setCustomer] = useState("");
   const [phone, setPhone] = useState("");
+  const [prescribedBy, setPrescribedBy] = useState("");
+  const [address, setAddress] = useState("");
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [cameraError, setCameraError] = useState("");
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const cameraStreamRef = useRef<MediaStream | null>(null);
   const matches = products
     .filter(
       (p) =>
@@ -29,7 +41,10 @@ export function Billing({
           p.barcode.includes(query)),
     )
     .slice(0, 8);
-  const add = (p: Product) => {
+  const exactBarcodeMatch = products.find(
+    (product) => product.active && product.barcode === query.trim(),
+  );
+  const add = useCallback((p: Product) => {
     if (p.stock < 1) return setMessage(`${p.name} is out of stock.`);
     setCart((c) =>
       c.some((x) => x.id === p.id)
@@ -41,11 +56,72 @@ export function Billing({
         : [...c, { ...p, quantity: 1 }],
     );
     setQuery("");
-  };
+  }, []);
+
+  useEffect(() => {
+    if (!cameraOpen) return;
+    let cancelled = false;
+    let frameId = 0;
+    const startCamera = async () => {
+      setCameraError("");
+      const BarcodeDetector = (window as BarcodeWindow).BarcodeDetector;
+      if (!BarcodeDetector) {
+        setCameraError("Camera barcode scanning is not supported in this browser. Use barcode search instead.");
+        return;
+      }
+      if (!navigator.mediaDevices?.getUserMedia) {
+        setCameraError("Camera access is not available in this browser.");
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false });
+        if (cancelled || !videoRef.current) {
+          stream.getTracks().forEach(track => track.stop());
+          return;
+        }
+        cameraStreamRef.current = stream;
+        videoRef.current.srcObject = stream;
+        await videoRef.current.play();
+        const detector = new BarcodeDetector({ formats: ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "qr_code"] });
+        const scan = async () => {
+          if (cancelled || !videoRef.current) return;
+          try {
+            const detected = await detector.detect(videoRef.current);
+            const value = detected[0]?.rawValue?.trim();
+            if (value) {
+              const product = products.find(item => item.active && item.barcode === value);
+              if (product) {
+                add(product);
+                setMessage(`${product.name} added from barcode.`);
+                setCameraOpen(false);
+                return;
+              }
+              setCameraError(`No product found for barcode ${value}.`);
+            }
+          } catch {
+            setCameraError("Unable to read the barcode. Keep it inside the frame.");
+          }
+          frameId = window.requestAnimationFrame(() => void scan());
+        };
+        frameId = window.requestAnimationFrame(() => void scan());
+      } catch (error) {
+        setCameraError(error instanceof DOMException && error.name === "NotAllowedError"
+          ? "Camera permission was denied. Allow camera access and try again."
+          : "Unable to start the camera.");
+      }
+    };
+    void startCamera();
+    return () => {
+      cancelled = true;
+      window.cancelAnimationFrame(frameId);
+      cameraStreamRef.current?.getTracks().forEach(track => track.stop());
+      cameraStreamRef.current = null;
+    };
+  }, [add, cameraOpen, products]);
   const subtotal = cart.reduce((s, p) => s + p.price * p.quantity, 0);
   const discountValue = Math.min(100, Math.max(0, Number(discount) || 0));
   const total = Math.round(subtotal * (1 - discountValue / 100));
-  async function save() {
+  const save = useCallback(async () => {
     if (!cart.length) return setMessage("Add at least one product.");
     if (!client) return setMessage("Connect Supabase to save invoices.");
     setSaving(true);
@@ -55,6 +131,8 @@ export function Billing({
         line_items: cart.map((p) => ({ product_id: p.id, quantity: p.quantity })),
         customer_name_input: customer,
         customer_phone_input: phone,
+        prescribed_by_input: prescribedBy,
+        address_input: address,
         payment_mode_input: mode,
         discount_percent_input: discountValue,
       });
@@ -64,20 +142,22 @@ export function Billing({
         setCart([]);
         setCustomer("");
         setPhone("");
+        setPrescribedBy("");
+        setAddress("");
         setDiscount("0");
         onSaved();
       }
     } finally {
       setSaving(false);
     }
-  }
+  }, [address, cart, client, customer, discountValue, mode, onSaved, phone, prescribedBy]);
   useEffect(() => {
     const listener = (e: KeyboardEvent) => {
       if (e.ctrlKey && e.key === "Enter") void save();
     };
     window.addEventListener("keydown", listener);
     return () => window.removeEventListener("keydown", listener);
-  }, [cart, client, discountValue, mode, customer, onSaved, phone]);
+  }, [save]);
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -85,6 +165,21 @@ export function Billing({
           <p className="text-sm text-slate-500">Fast checkout</p>
           <h1 className="text-2xl font-bold">Billing counter</h1>
         </div>
+        {cameraOpen && (
+          <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/70 p-4">
+            <div className="w-full max-w-md rounded-2xl bg-white p-4 shadow-2xl dark:bg-slate-900">
+              <div className="mb-3 flex items-center justify-between">
+                <div>
+                  <h2 className="font-semibold">Scan product barcode</h2>
+                  <p className="text-xs text-slate-500">Center the barcode in the camera</p>
+                </div>
+                <button type="button" onClick={() => setCameraOpen(false)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800" aria-label="Close camera scanner"><X size={18} /></button>
+              </div>
+              <video ref={videoRef} className="aspect-video w-full rounded-xl bg-black object-cover" muted playsInline />
+              {cameraError && <p className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-700">{cameraError}</p>}
+            </div>
+          </div>
+        )}
         <div className="flex gap-2 text-xs">
           <span className="rounded-full bg-blue-50 px-3 py-1.5 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300">
             {products.length} products
@@ -94,7 +189,7 @@ export function Billing({
           </span>
         </div>
       </div>
-      <div className="grid gap-5 xl:grid-cols-[1.35fr_1fr]">
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.4fr)_minmax(360px,0.9fr)]">
         <div className="space-y-4">
           <div className="relative">
             <Search
@@ -105,12 +200,24 @@ export function Billing({
               autoFocus
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={(e) =>
-                e.key === "Enter" && matches[0] && add(matches[0])
-              }
+              onKeyDown={(e) => {
+                if (e.key !== "Enter") return;
+                e.preventDefault();
+                const product = exactBarcodeMatch || matches[0];
+                if (product) add(product);
+              }}
               placeholder="Scan barcode or search products..."
-              className="h-12 w-full rounded-xl border border-blue-300 bg-white pl-12 pr-4 outline-none ring-4 ring-blue-50 dark:border-blue-700 dark:bg-slate-900 dark:ring-blue-950/30"
+              className="h-12 w-full rounded-xl border border-blue-300 bg-white pl-12 pr-14 outline-none ring-4 ring-blue-50 dark:border-blue-700 dark:bg-slate-900 dark:ring-blue-950/30"
             />
+            <button
+              type="button"
+              onClick={() => setCameraOpen(true)}
+              className="absolute right-2 top-2 grid h-8 w-8 place-items-center rounded-lg text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/40"
+              aria-label="Scan barcode with camera"
+              title="Scan barcode with camera"
+            >
+              <Camera size={18} />
+            </button>
             {query && (
               <div className="absolute top-14 z-10 w-full rounded-xl border bg-white shadow-lg dark:border-slate-700 dark:bg-slate-900">
                 {matches.length ? matches.map((p) => (
@@ -225,41 +332,39 @@ export function Billing({
             )}
           </div>
         </div>
-        <div className="h-fit rounded-2xl border bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <h2 className="font-semibold">Invoice summary</h2>
-          <div className="mt-5 space-y-3">
-            <input
-              value={customer}
-              onChange={(e) => setCustomer(e.target.value)}
-              placeholder="Customer name (optional)"
-              className="w-full rounded-lg border px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-800"
-            />
-            <input
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              placeholder="Customer phone (optional)"
-              className="w-full rounded-lg border px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-800"
-            />
-            <div className="flex items-center justify-between text-sm">
-              <span>Discount %</span>
-              <input
-                value={discount}
-                onChange={(e) => setDiscount(e.target.value)}
-                type="number"
-                min="0"
-                max="100"
-                className="w-20 rounded-lg border px-2 py-2 text-right dark:border-slate-700 dark:bg-slate-800"
-              />
-            </div>
-            <div className="flex justify-between text-sm text-slate-500">
-              <span>Subtotal (GST included)</span>
-              <span>{inr(subtotal)}</span>
-            </div>
-            <div className="flex justify-between border-t pt-4 text-lg font-bold dark:border-slate-700">
-              <span>Total</span>
-              <span>{inr(total)}</span>
-            </div>
-            <div className="grid grid-cols-3 gap-2">
+        <div className="h-fit rounded-2xl border bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 xl:sticky xl:top-20">
+          <div className="border-b pb-4 dark:border-slate-800">
+            <h2 className="font-semibold">Invoice summary</h2>
+            <p className="mt-1 text-xs text-slate-500">Customer and payment details</p>
+          </div>
+          <div className="mt-4 space-y-5">
+            <section>
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">Customer details</p>
+              <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-1">
+                <input value={customer} onChange={(e) => setCustomer(e.target.value)} placeholder="Customer name (optional)" className="w-full rounded-lg border px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-800" />
+                <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Customer phone (optional)" className="w-full rounded-lg border px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-800" />
+                <input value={prescribedBy} onChange={(e) => setPrescribedBy(e.target.value)} placeholder="Prescribed by (optional)" className="w-full rounded-lg border px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-800 sm:col-span-2 xl:col-span-1" />
+                <textarea value={address} onChange={(e) => setAddress(e.target.value)} placeholder="Address (optional)" rows={2} className="w-full resize-none rounded-lg border px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-800 sm:col-span-2 xl:col-span-1" />
+              </div>
+            </section>
+            <section className="border-t pt-4 dark:border-slate-800">
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">Amount</p>
+              <div className="flex items-center justify-between text-sm">
+                <span>Discount %</span>
+                <input value={discount} onChange={(e) => setDiscount(e.target.value)} type="number" min="0" max="100" className="w-20 rounded-lg border px-2 py-2 text-right dark:border-slate-700 dark:bg-slate-800" />
+              </div>
+              <div className="mt-3 flex justify-between text-sm text-slate-500">
+                <span>Subtotal</span>
+                <span className="tabular-nums">{inr(subtotal)}</span>
+              </div>
+              <div className="mt-3 flex justify-between border-t pt-3 text-lg font-bold dark:border-slate-700">
+                <span>Total</span>
+                <span className="tabular-nums">{inr(total)}</span>
+              </div>
+            </section>
+            <section className="border-t pt-4 dark:border-slate-800">
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">Payment method</p>
+              <div className="grid grid-cols-3 gap-2">
               {(["Cash", "UPI", "Card"] as const).map((item) => (
                 <button
                   type="button"
@@ -270,7 +375,8 @@ export function Billing({
                   {item}
                 </button>
               ))}
-            </div>
+              </div>
+            </section>
             {message && (
               <p className="rounded-lg bg-blue-50 p-3 text-sm text-blue-800">
                 {message}

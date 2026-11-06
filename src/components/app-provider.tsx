@@ -63,7 +63,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       ? ((await client.from("stores").select("id,name").order("name")).data || []).map((item) => ({ id: item.id, name: item.name }))
       : (branchAccess || []).map((item) => ({
           id: item.store_id,
-          name: (item.stores as { name: string } | null)?.name || "Unnamed branch",
+          name: (Array.isArray(item.stores) ? item.stores[0] : item.stores)?.name || "Unnamed branch",
         }));
     setBranches(nextBranches);
     setProfile({ ...nextProfile, store_id: activeStoreId, active_store_id: activeStoreId, store_name: store?.name || null });

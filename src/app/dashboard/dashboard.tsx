@@ -1,0 +1,204 @@
+ "use client";
+
+import { CircleDollarSign, FileText, Package, ShoppingCart } from "lucide-react";
+import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Invoice, PaymentSummary, Product, Summary, inr } from "@/components/shared";
+import { Stat } from "@/app/dashboard/stat";
+
+export
+function Dashboard({
+  summary,
+  invoices,
+  products,
+  ownerName,
+  paymentSummary,
+}: {
+  summary: Summary;
+  invoices: Invoice[];
+  products: Product[];
+  ownerName?: string | null;
+  paymentSummary: PaymentSummary[];
+}) {
+  const low = products.filter((p) => p.stock <= 10);
+  const chart = invoices
+    .slice(0, 7)
+    .reverse()
+    .map((i) => ({
+      day: new Date(i.created_at).toLocaleDateString("en-IN", {
+        weekday: "short",
+      }),
+      value: Number(i.total),
+    }));
+  const category = [
+    {
+      name: "Medical",
+      value: products.filter((p) => p.category === "Medical").length,
+    },
+    {
+      name: "Fancy",
+      value: products.filter((p) => p.category === "Fancy").length,
+    },
+  ];
+  return (
+    <div className="space-y-6">
+      <div>
+        <div className="flex items-center justify-between gap-3">
+          <h1 className="text-2xl font-bold">
+            Good morning, {ownerName || "there"} 👋
+          </h1>
+          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+            Live
+          </span>
+        </div>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <Stat
+          title="Selected sales"
+          value={inr(summary.sales_total)}
+          icon={CircleDollarSign}
+          tone="bg-blue-50 text-blue-600"
+        />
+        <Stat
+          title="Bills"
+          value={String(summary.bill_count)}
+          icon={FileText}
+          tone="bg-violet-50 text-violet-600"
+        />
+        <Stat
+          title="Average bill"
+          value={inr(summary.average_bill)}
+          icon={ShoppingCart}
+          tone="bg-amber-50 text-amber-600"
+        />
+        <Stat
+          title="Low stock"
+          value={String(low.length)}
+          icon={Package}
+          tone="bg-red-50 text-red-600"
+        />
+      </div>
+      <div className="grid gap-5 xl:grid-cols-[1.7fr_1fr]">
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <h2 className="font-semibold">Recent sales</h2>
+          <p className="mb-5 text-sm text-slate-500">
+            Fetched from active invoices
+          </p>
+          <div className="h-64">
+            {chart.length ? (
+              <ResponsiveContainer>
+                <AreaChart data={chart}>
+                  <CartesianGrid
+                    vertical={false}
+                    stroke="#e2e8f0"
+                    strokeDasharray="3 3"
+                  />
+                  <XAxis dataKey="day" axisLine={false} tickLine={false} />
+                  <YAxis
+                    axisLine={false}
+                    tickLine={false}
+                    tickFormatter={(v) => `₹${v}`}
+                  />
+                  <Tooltip formatter={(v) => inr(Number(v))} />
+                  <Area
+                    type="monotone"
+                    dataKey="value"
+                    stroke="#2563eb"
+                    fill="#dbeafe"
+                    strokeWidth={3}
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="grid h-full place-items-center text-sm text-slate-500">
+                No invoice data for this period.
+              </div>
+            )}
+          </div>
+        </div>
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <h2 className="font-semibold">Catalogue split</h2>
+          <p className="text-sm text-slate-500">Current active products</p>
+          <div className="h-52">
+            <ResponsiveContainer>
+              <PieChart>
+                <Pie
+                  data={category}
+                  innerRadius={58}
+                  outerRadius={80}
+                  dataKey="value"
+                  strokeWidth={0}
+                >
+                  <Cell fill="#2563eb" />
+                  <Cell fill="#a855f7" />
+                </Pie>
+              </PieChart>
+            </ResponsiveContainer>
+          </div>
+          <div className="flex justify-center gap-5 text-sm">
+            <span>🔵 Medical {category[0].value}</span>
+            <span>🟣 Fancy {category[1].value}</span>
+          </div>
+        </div>
+      </div>
+      <div className="grid gap-5 xl:grid-cols-2">
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <h2 className="font-semibold">Payment type breakdown</h2>
+          <p className="text-sm text-slate-500">Active sales from the last 30 days</p>
+          <div className="grid gap-4 md:grid-cols-[190px_1fr] md:items-center">
+            <div className="h-48"><ResponsiveContainer><PieChart><Pie data={paymentSummary} innerRadius={52} outerRadius={74} dataKey="sales_total" nameKey="payment_mode" strokeWidth={0}><Cell fill="#2563eb" /><Cell fill="#8b5cf6" /><Cell fill="#10b981" /></Pie><Tooltip formatter={(value) => inr(Number(value))} /></PieChart></ResponsiveContainer></div>
+            <div className="space-y-2 text-sm">{paymentSummary.map((item, index) => <div key={item.payment_mode} className="flex items-center justify-between"><span><span className="mr-2 inline-block h-2.5 w-2.5 rounded-full" style={{ backgroundColor: ["#2563eb", "#8b5cf6", "#10b981"][index % 3] }} />{item.payment_mode}</span><b>{inr(Number(item.sales_total))}</b></div>)}{!paymentSummary.length && <p className="text-slate-500">No payment data for this period.</p>}</div>
+          </div>
+        </div>
+        <div className="rounded-2xl border border-amber-200 bg-white p-5 shadow-sm dark:border-amber-900 dark:bg-slate-900">
+          <h2 className="font-semibold">Sales by payment type</h2>
+          <p className="text-sm text-slate-500">Compare revenue across payment methods</p>
+          <div className="mt-4 h-48">
+            {paymentSummary.length ? <ResponsiveContainer><BarChart data={paymentSummary} layout="vertical" margin={{ left: 8, right: 12 }}><CartesianGrid horizontal={false} stroke="#e2e8f0" /><XAxis type="number" axisLine={false} tickLine={false} tickFormatter={(value) => `₹${value}`} /><YAxis type="category" dataKey="payment_mode" axisLine={false} tickLine={false} width={48} /><Tooltip formatter={(value) => inr(Number(value))} /><Bar dataKey="sales_total" fill="#f59e0b" radius={[0, 5, 5, 0]} /></BarChart></ResponsiveContainer> : <div className="grid h-full place-items-center text-sm text-slate-500">No payment data for this period.</div>}
+          </div>
+        </div>
+      </div>
+      <div className="grid gap-5 xl:grid-cols-2">
+        <div className="rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <h2 className="border-b border-slate-100 p-5 font-semibold dark:border-slate-800">
+            Recent invoices
+          </h2>
+          {invoices.slice(0, 5).map((i) => (
+            <div
+              key={i.id}
+              className="flex justify-between border-b border-slate-100 px-5 py-4 last:border-0 dark:border-slate-800"
+            >
+              <div>
+                <b className="text-sm">{i.invoice_no}</b>
+                <p className="text-xs text-slate-500">
+                  {i.customer_name || "Walk-in customer"} · {i.payment_mode}
+                </p>
+              </div>
+              <b>{inr(Number(i.total))}</b>
+            </div>
+          ))}
+        </div>
+        <div className="rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <h2 className="border-b border-slate-100 p-5 font-semibold dark:border-slate-800">
+            Low stock alerts
+          </h2>
+          {low.length ? (
+            low.map((p) => (
+              <div
+                key={p.id}
+                className="flex justify-between border-b border-slate-100 px-5 py-4 last:border-0 dark:border-slate-800"
+              >
+                <span className="text-sm">{p.name}</span>
+                <b className="text-sm text-red-600">{p.stock} left</b>
+              </div>
+            ))
+          ) : (
+            <p className="p-5 text-sm text-slate-500">
+              All products have healthy stock.
+            </p>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

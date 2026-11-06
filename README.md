@@ -1,36 +1,37 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Med & More Billing
 
-## Getting Started
+Next.js App Router starter for an Indian retail store selling Medical and Fancy products. Currency is INR and totals use server-side numeric calculations.
 
-First, run the development server:
+## Run locally
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+1. Create a Supabase project.
+2. Run the SQL files in `supabase/migrations/` in filename order in the Supabase SQL editor. Migration `010_billing_own_invoice_access.sql` keeps invoice history scoped to the billing user who created each bill, while owners and admins can view all invoices in their store. Migration `011_payment_summary_dashboard.sql` enables payment-type dashboard charts.
+3. Copy `.env.example` to `.env.local` and add the project URL and anon key.
+4. Run `npm run dev`.
+
+The interface includes a responsive dashboard, counter billing flow, product inventory, invoice history and settings. The migration provides multi-store profiles, RLS, invoice snapshots, safe store-scoped invoice numbering, transactional stock reduction, cancellation/stock restoration, and audit logging. The browser Supabase helper is available at `src/lib/supabase.ts`; it returns `null` until the environment variables are configured.
+
+Owners can switch between linked branches from the sidebar. To link another store, run this as an owner in the SQL editor:
+
+```sql
+insert into public.owner_store_access (user_id, store_id)
+values ('AUTH_USER_UUID', 'BRANCH_STORE_UUID')
+on conflict do nothing;
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Admins can supervise and switch between every branch. Assign an admin profile with:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```sql
+update public.profiles
+set role = 'admin'
+where user_id = 'AUTH_USER_UUID';
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+After running migrations `005_admin_dashboards.sql`, `006_admin_sales_history.sql`, and `007_admin_user_management.sql`, admins can use `/admin/dashboard`
+for the combined branch view and open an individual branch from its card.
 
-## Learn More
+After running `007_admin_user_management.sql`, admins can assign an existing Supabase Auth user to a branch and role from `/admin/users`. New Auth accounts must still be created through Supabase Authentication; the admin page manages their application access.
 
-To learn more about Next.js, take a look at the following resources:
+## First owner
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Create the first user in Supabase Auth (email/password), insert a `stores` row, then insert a matching `profiles` row with `role = 'owner'` and a `store_settings` row. Additional users can be invited from the owner settings flow once connected.

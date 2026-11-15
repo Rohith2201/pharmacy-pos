@@ -90,12 +90,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const fromDateKey = fromDate.toISOString().slice(0, 10);
     const toDateKey = new Date().toISOString().slice(0, 10);
     const productsQuery = client.from("products")
-      .select(allBranchOwner ? "*,store_id,stores(name)" : "*")
+      .select("*")
       .eq("active", true)
       .order("name");
     const invoicesQuery = client.from("invoices")
       .select(allBranchOwner
-        ? "id,invoice_no,customer_name,prescribed_by,address,total,payment_mode,status,created_at,store_id,stores(name)"
+        ? "id,invoice_no,customer_name,prescribed_by,address,total,payment_mode,status,created_at,store_id"
         : "id,invoice_no,customer_name,prescribed_by,address,total,payment_mode,status,created_at,store_id")
       .order("created_at", { ascending: false })
       .limit(allBranchOwner ? 250 : 50);
@@ -107,16 +107,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       invoicesQuery.eq("store_id", activeStoreId);
     }
     const [{ data: nextProducts }, { data: nextInvoices }] = await Promise.all([productsQuery, invoicesQuery]);
+    const branchNames = new Map(nextBranches.map((branch) => [branch.id, branch.name]));
     const mappedProducts = (nextProducts || []).map((product) => ({
       ...product,
       store_name: allBranchOwner
-        ? (Array.isArray(product.stores) ? product.stores[0] : product.stores)?.name || "Unknown branch"
+        ? branchNames.get(product.store_id) || "Unknown branch"
         : store?.name || "Unknown branch",
     })) as Product[];
     const mappedInvoices = (nextInvoices || []).map((invoice) => ({
       ...invoice,
       store_name: allBranchOwner
-        ? (Array.isArray(invoice.stores) ? invoice.stores[0] : invoice.stores)?.name || "Unknown branch"
+        ? branchNames.get(invoice.store_id) || "Unknown branch"
         : store?.name || "Unknown branch",
     })) as Invoice[];
     setProducts(mappedProducts);
@@ -126,7 +127,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         client.rpc("owner_store_summaries", { from_date: fromDateKey, to_date: toDateKey }),
         client.rpc("owner_payment_summary", { from_date: fromDateKey, to_date: toDateKey }),
       ]);
-      const totals = (branchSummaries || []).reduce((sum, branch) => ({
+      const summaryRows = (branchSummaries || []) as BranchSummary[];
+      const totals = summaryRows.reduce<{ sales_total: number; bill_count: number }>((sum, branch) => ({
         sales_total: sum.sales_total + Number(branch.sales_total),
         bill_count: sum.bill_count + Number(branch.bill_count),
       }), { sales_total: 0, bill_count: 0 });
@@ -134,7 +136,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         ...totals,
         average_bill: totals.bill_count ? totals.sales_total / totals.bill_count : 0,
       });
-      setBranchSummaries((branchSummaries || []) as BranchSummary[]);
+      setBranchSummaries(summaryRows);
       setPaymentSummary((branchPayments || []) as PaymentSummary[]);
     } else {
       const [{ data: nextSummary }, { data: nextPaymentSummary }] = await Promise.all([

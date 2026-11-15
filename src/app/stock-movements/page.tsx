@@ -29,11 +29,11 @@ export default function StockMovementsPage() {
     const allOwnerBranches = profile.role === "owner" && allBranches;
     const storeIds = allOwnerBranches ? branches.map(branch => branch.id) : [profile.active_store_id || profile.store_id];
     const productQuery = client.from("products")
-      .select(allOwnerBranches ? "id,name,stock,store_id,stores(name)" : "id,name,stock")
+      .select("id,name,stock,store_id")
       .eq("active", true)
       .order("name");
     const movementQuery = client.from("stock_movements")
-      .select("id,product_name,quantity_change,stock_before,stock_after,reason,created_at,actor_user_id,store_id,stores(name)")
+      .select("id,product_name,quantity_change,stock_before,stock_after,reason,created_at,actor_user_id,store_id")
       .order("created_at", { ascending: false })
       .limit(150);
     if (profile.role === "admin") {
@@ -47,13 +47,14 @@ export default function StockMovementsPage() {
     }
     const [{ data: productData, error: productError }, { data: movementData, error: movementError }] = await Promise.all([productQuery, movementQuery]);
     if (productError || movementError) { setError((productError || movementError)?.message || "Unable to load stock history."); return; }
+    const branchNames = new Map(branches.map(branch => [branch.id, branch.name]));
     setProducts((productData || []).map(product => ({
       ...product,
-      store_name: (Array.isArray(product.stores) ? product.stores[0] : product.stores)?.name || "Unknown branch",
+      store_name: branchNames.get(product.store_id) || "Unknown branch",
     })) as Product[]);
     setRows((movementData || []).map((movement) => ({
       ...movement,
-      store_name: (Array.isArray(movement.stores) ? movement.stores[0] : movement.stores)?.name || "Unknown branch",
+      store_name: branchNames.get(movement.store_id) || "Unknown branch",
     })) as Movement[]);
   }, [client, profile, branches, allBranches]);
 

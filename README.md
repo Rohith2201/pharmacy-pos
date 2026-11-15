@@ -1,59 +1,328 @@
 # Sree Rama Medical & Fancy Stores
 
-Next.js App Router retail billing application for Medical and Fancy products. Currency is INR and totals are calculated server-side.
+A browser-based retail billing and inventory application for a medical and general store. It supports multiple branches, invoices, product stock, customer purchase history, staff access, and branch-level reporting. The currency is Indian rupees (INR); invoice totals, discounts, and stock changes are handled by PostgreSQL functions in Supabase.
 
-## Run locally
+This guide is for developers who want to run their own copy. You will need to create a Supabase project and configure its database before the application can save or retrieve real store data.
 
-1. Create a Supabase project.
-2. Run every SQL file in `supabase/migrations/` in filename order in the Supabase SQL editor.
-3. Copy `.env.example` to `.env.local` and add the project URL and anon key.
-4. Install dependencies with `npm install`.
-5. Start the development server with `npm run dev`.
+## Contents
 
-The browser Supabase helper is available at `src/lib/supabase.ts`. It returns `null` until the environment variables are configured.
+- [What the app includes](#what-the-app-includes)
+- [Technology](#technology)
+- [Prerequisites](#prerequisites)
+- [Run a local copy](#run-a-local-copy)
+- [Create the first owner and branch](#create-the-first-owner-and-branch)
+- [Add users and branches](#add-users-and-branches)
+- [Roles and branch scope](#roles-and-branch-scope)
+- [Routes](#routes)
+- [Database migrations](#database-migrations)
+- [Optional sample products](#optional-sample-products)
+- [Run and deploy](#run-and-deploy)
+- [Project layout](#project-layout)
+- [Security notes](#security-notes)
+- [Troubleshooting](#troubleshooting)
 
-## Main features
+## What the app includes
 
-- Billing counter with Cash, UPI, Card, discounts, customer details, prescribed-by, and address fields.
-- Barcode entry by scanner, keyboard, or camera.
-- Product label OCR for batch number and `MM/YYYY` manufacturing/expiry dates.
-- Product categories: Medical and Fancy.
-- Invoice history with PDF downloads, batch details, discounts, payment mode, address, and authorized signature.
-- Owner dashboard with sales, inventory, payment-type pie chart, and payment revenue graph.
-- Admin dashboard with all-branch summaries, historical sales, and payment analytics.
-- Stock movement history and manual stock adjustments.
-- Audit logging and branch-specific data access.
+- Billing with Cash, UPI, and Card payment methods, customer details, discounts, and invoice generation.
+- Product catalog and inventory for Medical and Fancy categories, with barcode scanning and product-label OCR for batch and date entry.
+- Invoice history with individual PDF downloads and permitted cancellation.
+- Customer purchase history, stock movement history, and audit events.
+- Branch switching for owners. Owners with multiple branches start in the All branches view; owners with one branch start in their active branch. Branch-specific workflows such as billing and settings require a single selected branch.
+- Admin reporting across branches, including sales summaries, invoices, products, stock changes, users, and branch hierarchy.
+- Supabase Row Level Security (RLS) policies and database functions for role-aware data access and transactional billing.
 
-## Authentication and roles
+## Technology
 
-Users sign in at `/sign-in` and are redirected based on their role:
+- Next.js App Router (`next` 16)
+- React 19 and TypeScript
+- Tailwind CSS 4
+- Supabase Auth, PostgreSQL, and `@supabase/ssr`
+- Recharts for dashboard charts
+- jsPDF for invoice PDFs
+- Tesseract.js and browser camera APIs for product-label OCR and barcode scanning
 
-- `owner`: dashboard, billing, products, invoices, customers, stock, audit, and settings.
-- `billing`: dashboard, billing, products, and invoice history. Billing users can view/download only invoices they created.
-- `admin`: `/admin/dashboard` plus branch, product, invoice, report, user, stock, audit, and settings supervision.
+## Prerequisites
 
-Owners can switch between linked branches from the sidebar. To link another store, run this as an owner in the SQL editor:
+- Node.js 20.9 or later and npm. The installed Next.js version requires Node.js `>=20.9.0`.
+- A Supabase project where you can use the SQL Editor and Authentication dashboard.
+- Git, if you plan to clone or fork the repository.
+
+## Run a local copy
+
+### 1. Get the code and install dependencies
+
+Clone or fork the repository, then run these commands from the project directory:
+
+```bash
+npm ci
+```
+
+`npm ci` installs the exact versions recorded in `package-lock.json`. Use `npm install` if you intentionally need to update the lockfile or dependencies.
+
+### 2. Create a Supabase project
+
+Create a project in Supabase. In **Project Settings → API**, copy the Project URL and the public anon key (or the project's publishable key if your Supabase project presents that format).
+
+Create `.env.local` in the repository root. You can start from `.env.example`:
+
+```dotenv
+NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=your-public-anon-or-publishable-key
+```
+
+These are public browser values. Never put a Supabase `service_role` secret in a `NEXT_PUBLIC_` variable or in client-side code. `.env.local` is ignored by Git; keep your own project's values there and enter them separately in your hosting provider for production.
+
+The Supabase browser client is in `src/lib/supabase.ts`. If these values are absent, the UI enters demo mode and data is not saved to Supabase.
+
+### 3. Create the database schema
+
+In your Supabase project's **SQL Editor**, run every SQL file in `supabase/migrations/` exactly once, in ascending numeric filename order, from `001_billing_schema.sql` through `022_owner_global_all_branches.sql`.
+
+The SQL migrations create the tables, functions, indexes, triggers, and RLS policies expected by the application. They are ordered changes to the schema: apply them all to a new project, and do not rerun an already-applied migration. If you are bringing an existing database up to date, run only migrations that database has not applied.
+
+### 4. Create the first Auth user and owner profile
+
+Create the first user in **Supabase → Authentication → Users → Add user**. Set an email and password, and copy that user's UUID. The app does not create Auth accounts; it signs in existing Supabase Auth users.
+
+After all migrations have run, open the SQL Editor and run the following block. Replace the example store values and `AUTH_USER_UUID` with your own values. It creates a store, links the Auth user as its owner, grants the owner access to the store, and creates invoice settings. Run this only once for the initial owner/store.
+
+```sql
+do $$
+declare
+  owner_user_id uuid := 'AUTH_USER_UUID';
+  new_store_id uuid;
+begin
+  insert into public.stores (store_code, name)
+  values ('MAIN', 'My Medical Store')
+  returning id into new_store_id;
+
+  insert into public.profiles (
+    user_id,
+    store_id,
+    active_store_id,
+    role,
+    display_name,
+    contact_email
+  ) values (
+    owner_user_id,
+    new_store_id,
+    new_store_id,
+    'owner',
+    'Store Owner',
+    (select email from auth.users where id = owner_user_id)
+  );
+
+  insert into public.owner_store_access (user_id, store_id)
+  values (owner_user_id, new_store_id);
+
+  insert into public.store_settings (
+    store_id,
+    store_name,
+    address,
+    invoice_footer,
+    max_discount_percent
+  ) values (
+    new_store_id,
+    'My Medical Store',
+    'Enter your store address',
+    'Thank you for shopping with us.',
+    5.00
+  );
+end;
+$$;
+```
+
+The email may also be entered later in the app's user communication fields. The owner can fill in store address, GSTIN, drug licence number, invoice footer, and discount limit in **Settings**.
+
+### 5. Start the app
+
+```bash
+npm run dev
+```
+
+Open [http://localhost:3000/sign-in](http://localhost:3000/sign-in) and sign in with the Auth user email and password. The root route (`/`) redirects signed-in users to the dashboard for their role.
+
+## Add users and branches
+
+### Add a billing user or another owner
+
+1. Create the account in **Supabase → Authentication → Users** and copy the user's UUID.
+2. Sign in to the app as an admin and open **Users and roles** at `/admin/users`.
+3. Choose **Add user**, enter the existing Auth UUID, communication details, branch, and application role, then save.
+
+The user management screen updates the application's `profiles` record; it does not create or invite Auth accounts. Supabase Auth remains responsible for account creation, passwords, email confirmation, and recovery. If you assign a user the `owner` role, also link that user to the branch in `owner_store_access`; the profile form does not create that branch-access row automatically. For example:
 
 ```sql
 insert into public.owner_store_access (user_id, store_id)
-values ('AUTH_USER_UUID', 'BRANCH_STORE_UUID')
+select user_id, store_id
+from public.profiles
+where user_id = 'OWNER_AUTH_USER_UUID'
+  and role = 'owner'
 on conflict do nothing;
 ```
 
-Admins can supervise and switch between every branch. Assign an admin profile with:
+### Add a branch
+
+Create the store and its invoice settings in Supabase, then link its owner in `owner_store_access`. This SQL block creates both records for an existing owner; replace the UUID and store details first:
 
 ```sql
-update public.profiles
-set role = 'admin'
-where user_id = 'AUTH_USER_UUID';
+do $$
+declare
+  branch_owner_id uuid := 'OWNER_AUTH_USER_UUID';
+  new_branch_id uuid;
+begin
+  insert into public.stores (store_code, name)
+  values ('BR2', 'Second Medical Store')
+  returning id into new_branch_id;
+
+  insert into public.store_settings (store_id, store_name, address)
+  values (new_branch_id, 'Second Medical Store', 'Enter branch address');
+
+  insert into public.owner_store_access (user_id, store_id)
+  values (branch_owner_id, new_branch_id)
+  on conflict do nothing;
+end;
+$$;
 ```
 
-After running migrations `005_admin_dashboards.sql`, `006_admin_sales_history.sql`, and `007_admin_user_management.sql`, admins can use `/admin/dashboard` for the combined branch view and open an individual branch from its card.
+Use a unique `store_code` for every branch. Owners only see branches linked to their Auth user in `owner_store_access`. Admin branch and user pages can view branch assignments; the user screen assigns a user's primary profile branch and does not provide an Auth invitation flow.
 
-After running `007_admin_user_management.sql`, admins can assign an existing Supabase Auth user to a branch and role from `/admin/users`. New Auth accounts must still be created through Supabase Authentication; the admin page manages their application access.
+### Bootstrap an administrator
 
-Migrations `010_billing_own_invoice_access.sql`, `011_payment_summary_dashboard.sql`, and `012_invoice_prescription_address.sql` configure billing invoice visibility, payment charts, and invoice prescription/address fields.
+Create the admin account in Supabase Auth. Then use the admin profile form if an administrator already exists, or assign the initial admin in SQL. `profiles.store_id` is required, so assign an existing branch UUID:
 
-## First owner
+```sql
+insert into public.profiles (user_id, store_id, active_store_id, role, display_name)
+values (
+  'ADMIN_AUTH_USER_UUID',
+  'EXISTING_BRANCH_UUID',
+  'EXISTING_BRANCH_UUID',
+  'admin',
+  'Store Administrator'
+)
+on conflict (user_id) do update
+set role = excluded.role,
+    store_id = excluded.store_id,
+    active_store_id = excluded.active_store_id,
+    display_name = excluded.display_name;
+```
 
-Create the first user in Supabase Auth (email/password), insert a `stores` row, then insert a matching `profiles` row with `role = 'owner'` and a `store_settings` row. Additional users can be invited from the owner settings flow once connected.
+Keep the UUIDs in quotes and replace both placeholders. Once that admin can sign in, use `/admin/users` to add or update other users.
+
+## Roles and branch scope
+
+| Role | Access |
+|---|---|
+| `owner` | Dashboard, billing, products, invoice history, customer history, stock movements, audit log, settings, and team directory for linked branches. With multiple linked branches, the initial scope is All branches; a manually selected branch remains selected until changed. |
+| `billing` | Dashboard, billing, products, and invoice history for the active branch. Invoice visibility and cancellation are limited by database rules; billing users can see/download only invoices they created. |
+| `admin` | Admin dashboard, branches and branch hierarchy, cross-branch products, invoices, reports, users, stock movements, audit log, and admin settings. |
+
+The branch selector in the sidebar changes the shared owner data scope across pages. Creating an invoice and editing store settings operate on one branch at a time. Product records and stock history show a branch label in All branches mode. Admin actions are governed by database role checks and RLS, not only by whether a page link is visible.
+
+## Routes
+
+| Route | Access | Purpose |
+|---|---|---|
+| `/sign-in` | Public | Sign in with an existing Supabase Auth account |
+| `/` | Signed-in users | Redirect to the user's dashboard |
+| `/dashboard` | Owner, billing | Store dashboard; owner All branches mode includes branch comparison |
+| `/billing` | Owner, billing | Create a single-branch invoice |
+| `/products` | Owner, billing | View and manage products permitted for the current role |
+| `/invoices` | Owner, billing | Invoice history, view, download, and permitted cancellation |
+| `/customers` | Owner, admin | Search customer purchase history |
+| `/stock-movements` | Owner, admin | Review movements and adjust stock |
+| `/audit-log` | Owner, admin | Review activity records |
+| `/settings` | Owner | Edit active branch invoice and store settings |
+| `/team` | Owner | View staff assigned to all linked branches; filter by branch |
+| `/admin/dashboard` | Admin | All-branch sales and inventory dashboard |
+| `/admin/branches` | Admin | Branch directory |
+| `/admin/branch/[storeId]` | Admin | Individual branch metrics and hierarchy |
+| `/admin/stores/[storeId]` | Admin | Legacy branch detail route |
+| `/admin/products` | Admin | Search, filter, add, edit, remove, and adjust products across branches |
+| `/admin/invoices` | Admin | Search, view, and download branch invoices |
+| `/admin/reports` | Admin | Date-range branch reports |
+| `/admin/users` | Admin | Assign existing Auth users to application roles and branches |
+| `/admin/settings` | Admin | View platform branch coverage |
+
+The shared shell and navigation are in `src/components/app-shell.tsx`; route pages are in `src/app/`.
+
+## Database migrations
+
+Run these in order. The migrations are the source of truth for the app's schema and security policies.
+
+| File | Purpose |
+|---|---|
+| `001_billing_schema.sql` | Core stores, profiles, products, invoices, billing functions, RLS, and audit history |
+| `002_product_inventory_fields.sql` | Product company, batch, manufacturing/expiry dates, and inventory metadata |
+| `003_owner_branch_switching.sql` | Owner branch access, active branch, and branch switching |
+| `004_admin_role.sql` | Admin role and admin access policies/functions |
+| `005_admin_dashboards.sql` | Admin per-branch summary functions |
+| `006_admin_sales_history.sql` | Admin daily sales history |
+| `007_admin_user_management.sql` | Admin profile assignment for existing Auth users |
+| `008_stock_movements.sql` | Stock movement table, trigger, and manual adjustment function |
+| `009_billing_invoice_download_access.sql` | Invoice read access for store members |
+| `010_billing_own_invoice_access.sql` | Role-specific invoice visibility |
+| `011_payment_summary_dashboard.sql` | Payment-mode summaries |
+| `012_invoice_prescription_address.sql` | Prescriber and customer address fields on invoices |
+| `013_admin_all_branch_invoices.sql` | Admin invoice access across branches |
+| `014_admin_product_management.sql` | Admin cross-branch product access |
+| `015_admin_cross_branch_stock_adjustment.sql` | Admin stock adjustment for a selected branch product |
+| `016_owner_billing_product_management.sql` | Product add/update permissions for owner and billing roles |
+| `017_admin_view_owner_branches.sql` | Admin visibility of owner branch assignments |
+| `018_user_communication_details.sql` | User email, phone, and address fields; profile upsert updates |
+| `019_owner_read_branch_staff.sql` | Owner profile visibility across owned branches |
+| `020_owner_team_all_branches.sql` | Owner staff directory across all assigned branches |
+| `021_owner_all_branch_summaries.sql` | Owner combined and per-branch sales/inventory summaries |
+| `022_owner_global_all_branches.sql` | Owner all-branch reads, payment summary, and cross-branch stock adjustment |
+
+## Optional sample products
+
+`supabase/seed.sql` inserts 100 demo products, split between Medical and Fancy. It also deletes matching demo barcodes for one hard-coded store UUID before inserting, so it is **not a general-purpose or production seed script**.
+
+Before using it, inspect the file, replace the hard-coded UUID with the UUID of your test branch, and run it only against a development database where replacing those matching demo rows is safe. Do not run it against a production store without adapting and reviewing the delete statement.
+
+## Run and deploy
+
+Available npm scripts:
+
+```bash
+npm run dev      # Local development server
+npm run lint     # ESLint
+npm run build    # Production build
+npm start        # Serve a production build
+```
+
+For a Vercel deployment, import the repository, set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` in the project's environment settings, and deploy. Apply the migrations to the target Supabase database before using the deployed app. Configure the Supabase Auth site URL and allowed redirect URLs for the deployed domain and local development domain.
+
+Camera-based scanning needs browser camera permission and a secure context; localhost and HTTPS deployments are supported by modern browsers. Barcode text entry remains available without camera access.
+
+## Project layout
+
+```text
+src/app/                  Next.js route pages and page-specific UI
+src/components/           Shared shell, context, scanners, and selectors
+src/lib/supabase.ts       Supabase browser client
+supabase/migrations/      Ordered SQL schema and policy changes
+supabase/seed.sql         Optional development sample products
+```
+
+The app-wide data state and owner branch scope are managed in `src/components/app-provider.tsx`. Product, invoice, stock, and role-specific access rules are enforced in Supabase as well as reflected in the user interface.
+
+## Security notes
+
+- The browser uses only the Supabase project URL and public anon/publishable key. Keep `service_role` credentials on a trusted server and out of this Next.js client application.
+- Keep the migration RLS policies and security-definer function checks in place. Do not treat hiding a route or button as database authorization.
+- Create Auth identities through Supabase Authentication. An application `profiles` row associates an existing Auth UUID with a store and role.
+- Review access policies and the sample seed script before adapting this project for real customer or business data.
+
+## Troubleshooting
+
+| Symptom | Check |
+|---|---|
+| App says Supabase is not configured | Confirm `.env.local` exists in the project root and contains the two correctly named public variables, then restart `npm run dev`. |
+| Sign-in works but a user sees an access message | Confirm the Auth UUID has a `public.profiles` row with the intended role and an existing `store_id`. |
+| Owner cannot see a second branch | Confirm there is an `owner_store_access` row linking that owner UUID to the branch, and that migrations through 022 were applied. |
+| Database reports a missing function, column, or policy | Apply the missing migration files in order. Avoid rerunning earlier non-idempotent migrations on a database that already has them. |
+| Admin user form says Auth user was not found | Create the identity in Supabase Authentication first and copy its UUID exactly. |
+| Product or invoice data is empty | Check the active branch, the row's `store_id`, whether the product is active, user role, RLS policy, and whether all migrations are applied. |
+| Camera scan does not open | Grant camera permission and use localhost or HTTPS; use barcode search/input if the device has no camera. |

@@ -1,21 +1,24 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { createSupabaseBrowserClient } from "@/lib/supabase";
-import { Branch, demoProducts, Invoice, PaymentSummary, Product, Profile, Summary } from "@/components/shared";
+import { Branch, BranchSummary, demoProducts, Invoice, PaymentSummary, Product, Profile, Summary } from "@/components/shared";
 
 type AppContextValue = {
   client: ReturnType<typeof createSupabaseBrowserClient>;
   loggedIn: boolean;
   loading: boolean;
+  allBranches: boolean;
   profile: Profile | null;
   branches: Branch[];
   products: Product[];
   invoices: Invoice[];
   summary: Summary;
+  branchSummaries: BranchSummary[];
   paymentSummary: PaymentSummary[];
   refresh: () => Promise<void>;
   switchBranch: (storeId: string) => Promise<void>;
+  setAllBranchesView: (showAllBranches: boolean) => void;
   signOut: () => Promise<void>;
 };
 
@@ -25,20 +28,32 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const client = useMemo(() => createSupabaseBrowserClient(), []);
   const [loggedIn, setLoggedIn] = useState(!client);
   const [loading, setLoading] = useState(Boolean(client));
+  const [allBranches, setAllBranches] = useState(false);
+  const branchScopeWasChosen = useRef(false);
+  const branchScopeUserId = useRef<string | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [branches, setBranches] = useState<Branch[]>([]);
   const [products, setProducts] = useState<Product[]>(client ? [] : demoProducts);
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [summary, setSummary] = useState<Summary>({ sales_total: 0, bill_count: 0, average_bill: 0 });
+  const [branchSummaries, setBranchSummaries] = useState<BranchSummary[]>([]);
   const [paymentSummary, setPaymentSummary] = useState<PaymentSummary[]>([]);
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (showAllBranches = allBranches) => {
     if (!client) return;
     const { data: auth } = await client.auth.getUser();
     if (!auth.user) {
+      branchScopeUserId.current = null;
+      branchScopeWasChosen.current = false;
+      setAllBranches(false);
       setLoggedIn(false);
       setLoading(false);
       return;
+    }
+    if (branchScopeUserId.current !== auth.user.id) {
+      branchScopeUserId.current = auth.user.id;
+      branchScopeWasChosen.current = false;
+      setAllBranches(false);
     }
     const { data: nextProfile } = await client
       .from("profiles")
@@ -67,34 +82,90 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         }));
     setBranches(nextBranches);
     setProfile({ ...nextProfile, store_id: activeStoreId, active_store_id: activeStoreId, store_name: store?.name || null });
-    const storeId = activeStoreId;
-    const [{ data: nextProducts }, { data: nextInvoices }, { data: nextSummary }, { data: nextPaymentSummary }] = await Promise.all([
-      client.from("products").select("*").eq("store_id", storeId).eq("active", true).order("name"),
-      client.from("invoices").select("id,invoice_no,customer_name,prescribed_by,address,total,payment_mode,status,created_at").eq("store_id", storeId).order("created_at", { ascending: false }).limit(50),
-      client.rpc("sales_summary", {
-        from_date: new Date(new Date().setDate(new Date().getDate() - 30)).toISOString().slice(0, 10),
-        to_date: new Date().toISOString().slice(0, 10),
-      }),
-      client.rpc("payment_summary", {
-        from_date: new Date(new Date().setDate(new Date().getDate() - 30)).toISOString().slice(0, 10),
-        to_date: new Date().toISOString().slice(0, 10),
-      }),
-    ]);
-    setProducts(nextProducts || []);
-    setInvoices(nextInvoices || []);
-    setSummary(nextSummary?.[0] || { sales_total: 0, bill_count: 0, average_bill: 0 });
-    setPaymentSummary((nextPaymentSummary || []) as PaymentSummary[]);
+    const allBranchOwner = nextProfile.role === "owner" && nextBranches.length > 1 &&
+      (showAllBranches || !branchScopeWasChosen.current);
+    const storeIds = allBranchOwner ? nextBranches.map((branch) => branch.id) : [activeStoreId];
+    const fromDate = new Date();
+    fromDate.setDate(fromDate.getDate() - 29);
+    const fromDateKey = fromDate.toISOString().slice(0, 10);
+    const toDateKey = new Date().toISOString().slice(0, 10);
+    const productsQuery = client.from("products")
+      .select(allBranchOwner ? "*,store_id,stores(name)" : "*")
+      .eq("active", true)
+      .order("name");
+    const invoicesQuery = client.from("invoices")
+      .select(allBranchOwner
+        ? "id,invoice_no,customer_name,prescribed_by,address,total,payment_mode,status,created_at,store_id,stores(name)"
+        : "id,invoice_no,customer_name,prescribed_by,address,total,payment_mode,status,created_at,store_id")
+      .order("created_at", { ascending: false })
+      .limit(allBranchOwner ? 250 : 50);
+    if (allBranchOwner) {
+      productsQuery.in("store_id", storeIds);
+      invoicesQuery.in("store_id", storeIds);
+    } else {
+      productsQuery.eq("store_id", activeStoreId);
+      invoicesQuery.eq("store_id", activeStoreId);
+    }
+    const [{ data: nextProducts }, { data: nextInvoices }] = await Promise.all([productsQuery, invoicesQuery]);
+    const mappedProducts = (nextProducts || []).map((product) => ({
+      ...product,
+      store_name: allBranchOwner
+        ? (Array.isArray(product.stores) ? product.stores[0] : product.stores)?.name || "Unknown branch"
+        : store?.name || "Unknown branch",
+    })) as Product[];
+    const mappedInvoices = (nextInvoices || []).map((invoice) => ({
+      ...invoice,
+      store_name: allBranchOwner
+        ? (Array.isArray(invoice.stores) ? invoice.stores[0] : invoice.stores)?.name || "Unknown branch"
+        : store?.name || "Unknown branch",
+    })) as Invoice[];
+    setProducts(mappedProducts);
+    setInvoices(mappedInvoices);
+    if (allBranchOwner) {
+      const [{ data: branchSummaries }, { data: branchPayments }] = await Promise.all([
+        client.rpc("owner_store_summaries", { from_date: fromDateKey, to_date: toDateKey }),
+        client.rpc("owner_payment_summary", { from_date: fromDateKey, to_date: toDateKey }),
+      ]);
+      const totals = (branchSummaries || []).reduce((sum, branch) => ({
+        sales_total: sum.sales_total + Number(branch.sales_total),
+        bill_count: sum.bill_count + Number(branch.bill_count),
+      }), { sales_total: 0, bill_count: 0 });
+      setSummary({
+        ...totals,
+        average_bill: totals.bill_count ? totals.sales_total / totals.bill_count : 0,
+      });
+      setBranchSummaries((branchSummaries || []) as BranchSummary[]);
+      setPaymentSummary((branchPayments || []) as PaymentSummary[]);
+    } else {
+      const [{ data: nextSummary }, { data: nextPaymentSummary }] = await Promise.all([
+        client.rpc("sales_summary", { from_date: fromDateKey, to_date: toDateKey }),
+        client.rpc("payment_summary", { from_date: fromDateKey, to_date: toDateKey }),
+      ]);
+      setSummary(nextSummary?.[0] || { sales_total: 0, bill_count: 0, average_bill: 0 });
+      setBranchSummaries([]);
+      setPaymentSummary((nextPaymentSummary || []) as PaymentSummary[]);
+    }
+    setAllBranches(allBranchOwner);
     setLoggedIn(true);
     setLoading(false);
-  }, [client]);
+  }, [client, allBranches]);
 
   const switchBranch = useCallback(async (storeId: string) => {
     if (!client) return;
     const { error } = await client.rpc("switch_store", { target_store_id: storeId });
     if (error) throw new Error(error.message);
+    branchScopeWasChosen.current = true;
+    setAllBranches(false);
     setLoading(true);
-    await refresh();
+    await refresh(false);
   }, [client, refresh]);
+
+  const setAllBranchesView = useCallback((showAllBranches: boolean) => {
+    if (profile?.role !== "owner") return;
+    branchScopeWasChosen.current = true;
+    setLoading(true);
+    setAllBranches(showAllBranches);
+  }, [profile?.role]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => void refresh(), 0);
@@ -107,12 +178,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [client, refresh]);
 
   const value = useMemo(() => ({
-    client, loggedIn, loading, profile, branches, products, invoices, summary, paymentSummary, refresh, switchBranch,
+    client, loggedIn, loading, allBranches, profile, branches, products, invoices, summary, branchSummaries, paymentSummary, refresh, switchBranch, setAllBranchesView,
     signOut: async () => {
       if (client) await client.auth.signOut();
       setLoggedIn(false);
     },
-  }), [client, loggedIn, loading, profile, branches, products, invoices, summary, paymentSummary, refresh, switchBranch]);
+  }), [client, loggedIn, loading, allBranches, profile, branches, products, invoices, summary, branchSummaries, paymentSummary, refresh, switchBranch, setAllBranchesView]);
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }

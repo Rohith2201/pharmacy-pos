@@ -9,19 +9,28 @@ import { createSupabaseBrowserClient } from "@/lib/supabase";
 export
 function History({
   invoices,
+  allBranches,
+  activeStoreId,
   onChanged,
 }: {
   invoices: Invoice[];
+  allBranches: boolean;
+  activeStoreId?: string;
   onChanged: () => void;
 }) {
   const client = useMemo(() => createSupabaseBrowserClient(), []);
   const [search, setSearch] = useState("");
+  const [paymentFilter, setPaymentFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
   const [selected, setSelected] = useState<{ invoice: Invoice; items: (InvoiceItem & { batch?: string })[]; settings?: { address: string; gstin: string | null; drug_licence_no: string | null; invoice_footer: string } } | null>(null);
-  const list = invoices.filter((i) =>
-    `${i.invoice_no} ${i.customer_name || ""}`
-      .toLowerCase()
-      .includes(search.toLowerCase()),
-  );
+  const list = invoices.filter((i) => {
+    const date = i.created_at.slice(0, 10);
+    return `${i.invoice_no} ${i.customer_name || ""} ${i.store_name || ""}`.toLowerCase().includes(search.toLowerCase()) &&
+      (!paymentFilter || i.payment_mode === paymentFilter) && (!statusFilter || i.status === statusFilter) &&
+      (!fromDate || date >= fromDate) && (!toDate || date <= toDate);
+  });
   async function cancel(id: string) {
     const reason = prompt("Reason for cancellation:");
     if (!reason || !client) return;
@@ -129,7 +138,7 @@ function History({
     const [{ data, error }, { data: invoiceDetails, error: invoiceError }, { data: settings, error: settingsError }] = await Promise.all([
       client.from("invoice_items").select("product_id,product_name,hsn_code,gst_rate,price,quantity,taxable_value,cgst,sgst,line_total").eq("invoice_id", invoice.id),
       client.from("invoices").select("subtotal,discount_percent,prescribed_by,address").eq("id", invoice.id).single(),
-      client.from("store_settings").select("address,gstin,drug_licence_no,invoice_footer").maybeSingle(),
+      client.from("store_settings").select("address,gstin,drug_licence_no,invoice_footer").eq("store_id", invoice.store_id || activeStoreId || "").maybeSingle(),
     ]);
     if (error || invoiceError || settingsError) alert((error || invoiceError || settingsError)?.message);
     else {
@@ -158,17 +167,24 @@ function History({
         <p className="text-sm text-slate-500">Live transaction list</p>
         <h1 className="text-2xl font-bold">Invoice history</h1>
       </div>
+      <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-white/70 p-2 dark:bg-slate-900/60">
       <input
         value={search}
         onChange={(e) => setSearch(e.target.value)}
         placeholder="Search invoice or customer..."
-        className="w-full max-w-md rounded-xl border bg-white px-4 py-2.5 dark:border-slate-700 dark:bg-slate-900"
+        className="min-w-52 flex-1 rounded-xl bg-slate-100 px-4 py-2.5 dark:bg-slate-800"
       />
+      <select aria-label="Filter by payment mode" value={paymentFilter} onChange={e => setPaymentFilter(e.target.value)} className="rounded-xl bg-slate-100 px-3 py-2.5 text-sm dark:bg-slate-800"><option value="">All payments</option>{Array.from(new Set(invoices.map(invoice => invoice.payment_mode))).map(mode => <option key={mode} value={mode}>{mode}</option>)}</select>
+      <select aria-label="Filter by invoice status" value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className="rounded-xl bg-slate-100 px-3 py-2.5 text-sm dark:bg-slate-800"><option value="">All statuses</option>{Array.from(new Set(invoices.map(invoice => invoice.status))).map(status => <option key={status} value={status}>{status}</option>)}</select>
+      <input aria-label="Invoices from date" type="date" value={fromDate} max={toDate || undefined} onChange={e => setFromDate(e.target.value)} className="rounded-xl bg-slate-100 px-3 py-2.5 text-sm dark:bg-slate-800" />
+      <input aria-label="Invoices to date" type="date" value={toDate} min={fromDate || undefined} onChange={e => setToDate(e.target.value)} className="rounded-xl bg-slate-100 px-3 py-2.5 text-sm dark:bg-slate-800" />
+      </div>
       <div className="overflow-auto rounded-2xl border bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <table className="w-full text-left text-sm">
           <thead className="bg-slate-50 text-xs uppercase text-slate-500 dark:bg-slate-800/50">
             <tr>
               <th className="p-4">Invoice</th>
+              {allBranches && <th className="p-4">Branch</th>}
               <th className="p-4">Customer</th>
               <th className="p-4">Date</th>
               <th className="p-4">Payment</th>
@@ -182,6 +198,7 @@ function History({
                 <td className="p-4 font-semibold text-blue-600">
                   {i.invoice_no}
                 </td>
+                {allBranches && <td className="p-4">{i.store_name || "Unknown branch"}</td>}
                 <td className="p-4">{i.customer_name || "Walk-in customer"}</td>
                 <td className="p-4 text-slate-500">
                   {new Date(i.created_at).toLocaleString("en-IN")}
@@ -191,7 +208,7 @@ function History({
                 <td className="flex gap-3 p-4">
                   <button aria-label={`View ${i.invoice_no}`} title="View invoice" onClick={() => void view(i)} className="rounded-lg p-2 text-blue-600 hover:bg-blue-50"><Eye size={16} /></button>
                   <button aria-label={`Download ${i.invoice_no}`} title="Download invoice" onClick={() => { void view(i, true); }} className="rounded-lg p-2 text-slate-600 hover:bg-slate-100"><Download size={16} /></button>
-                  {i.status === "active" ? (
+                  {i.status === "active" && (!allBranches || i.store_id === activeStoreId) ? (
                     <button
                       aria-label={`Delete ${i.invoice_no}`}
                       title="Cancel invoice"
@@ -201,7 +218,7 @@ function History({
                       <Trash2 size={16} />
                     </button>
                   ) : (
-                    <span className="text-xs text-slate-500">Cancelled</span>
+                    <span className="text-xs text-slate-500">{i.status === "active" ? "Switch to branch to cancel" : "Cancelled"}</span>
                   )}
                 </td>
               </tr>

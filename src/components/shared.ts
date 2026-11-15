@@ -12,13 +12,16 @@ export type Product = {
   stock: number;
   active: boolean;
   hsn_code: string;
+  store_id?: string;
+  store_name?: string;
 };
 export type CartLine = Product & { quantity: number };
-export type Invoice = { id: string; invoice_no: string; customer_name: string | null; prescribed_by?: string | null; address?: string | null; subtotal?: number; discount_percent?: number; total: number; payment_mode: string; status: string; created_at: string };
+export type Invoice = { id: string; invoice_no: string; customer_name: string | null; prescribed_by?: string | null; address?: string | null; subtotal?: number; discount_percent?: number; total: number; payment_mode: string; status: string; created_at: string; store_id?: string; store_name?: string };
 export type InvoiceItem = { product_name: string; hsn_code: string; gst_rate: number; price: number; quantity: number; taxable_value: number; cgst: number; sgst: number; line_total: number };
 export type Branch = { id: string; name: string };
 export type Profile = { store_id: string; active_store_id: string; store_name: string | null; role: "owner" | "admin" | "billing"; display_name: string | null };
 export type Summary = { sales_total: number; bill_count: number; average_bill: number };
+export type BranchSummary = Summary & { store_id: string; store_name: string; product_count: number; low_stock_count: number };
 export type AdminStoreSummary = Summary & { store_id: string; store_name: string; product_count: number; low_stock_count: number };
 export type AdminSalesHistoryPoint = { sales_date: string; sales_total: number; bill_count: number };
 export type PaymentSummary = { payment_mode: string; bill_count: number; sales_total: number };

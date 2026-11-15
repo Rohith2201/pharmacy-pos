@@ -7,6 +7,7 @@ import { useApp } from "@/components/app-provider";
 import { AdminStoreSummary, inr } from "@/components/shared";
 
 type BranchUser = { user_id: string; display_name: string | null; role: "owner" | "admin" | "billing" };
+type OwnerBranchAccess = { user_id: string };
 
 export default function AdminStorePage() {
   const { client, profile } = useApp();
@@ -27,12 +28,26 @@ export default function AdminStorePage() {
       to_date: to.toISOString().slice(0, 10),
       }),
       client.from("profiles").select("user_id,display_name,role").eq("store_id", storeId).order("display_name"),
-    ]).then(([summaryResult, usersResult]) => {
+      client.from("owner_store_access").select("user_id").eq("store_id", storeId),
+    ]).then(async ([summaryResult, usersResult, accessResult]) => {
       const { data, error: nextError } = summaryResult;
       if (nextError) setError(nextError.message);
       else setStore(data?.[0] || null);
-      if (usersResult.error) setError(usersResult.error.message);
-      else setUsers((usersResult.data || []) as BranchUser[]);
+      if (usersResult.error || accessResult.error) {
+        setError((usersResult.error || accessResult.error)?.message || "Unable to load branch team.");
+        return;
+      }
+      const directUsers = (usersResult.data || []) as BranchUser[];
+      const ownerIds = [...new Set(((accessResult.data || []) as OwnerBranchAccess[]).map(access => access.user_id))];
+      const ownersResult = ownerIds.length
+        ? await client.from("profiles").select("user_id,display_name,role").in("user_id", ownerIds).eq("role", "owner")
+        : { data: [], error: null };
+      if (ownersResult.error) {
+        setError(ownersResult.error.message);
+        return;
+      }
+      const byUserId = new Map([...directUsers, ...((ownersResult.data || []) as BranchUser[])].map(user => [user.user_id, user]));
+      setUsers([...byUserId.values()].sort((left, right) => (left.display_name || "").localeCompare(right.display_name || "")));
     });
   }, [client, profile?.role, storeId]);
 

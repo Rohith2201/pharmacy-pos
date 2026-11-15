@@ -2,22 +2,26 @@
 
 import { CircleDollarSign, FileText, Package, ShoppingCart } from "lucide-react";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { Invoice, PaymentSummary, Product, Summary, inr } from "@/components/shared";
+import { BranchSummary, Invoice, PaymentSummary, Product, Summary, inr } from "@/components/shared";
 import { Stat } from "@/app/dashboard/stat";
 
 export
 function Dashboard({
   summary,
+  branchSummaries,
   invoices,
   products,
   ownerName,
   paymentSummary,
+  allBranches,
 }: {
   summary: Summary;
+  branchSummaries: BranchSummary[];
   invoices: Invoice[];
   products: Product[];
   ownerName?: string | null;
   paymentSummary?: PaymentSummary[];
+  allBranches: boolean;
 }) {
   const payments = paymentSummary ?? [];
   const low = products.filter((p) => p.stock <= 10);
@@ -25,9 +29,10 @@ function Dashboard({
     .slice(0, 7)
     .reverse()
     .map((i) => ({
-      day: new Date(i.created_at).toLocaleDateString("en-IN", {
-        weekday: "short",
-      }),
+      day: `${new Date(i.created_at).toLocaleDateString("en-IN", {
+        day: "numeric",
+        month: "short",
+      })}${allBranches && i.store_name ? ` · ${i.store_name}` : ""}`,
       value: Number(i.total),
     }));
   const category = [
@@ -55,7 +60,7 @@ function Dashboard({
       </div>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Stat
-          title="Selected sales"
+          title={allBranches ? "Combined sales" : "Selected sales"}
           value={inr(summary.sales_total)}
           icon={CircleDollarSign}
           tone="bg-blue-50 text-blue-600"
@@ -83,7 +88,7 @@ function Dashboard({
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
           <h2 className="font-semibold">Recent sales</h2>
           <p className="mb-5 text-sm text-slate-500">
-            Fetched from active invoices
+            {allBranches ? "Recent invoices across all branches" : "Fetched from active invoices"}
           </p>
           <div className="h-64">
             {chart.length ? (
@@ -142,6 +147,13 @@ function Dashboard({
           </div>
         </div>
       </div>
+      {allBranches && <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <div><h2 className="font-semibold">Branch comparison</h2><p className="text-sm text-slate-500">Sales, bills, and inventory for the last 30 days</p></div>
+        <div className="h-72">
+          {branchSummaries.length ? <ResponsiveContainer><BarChart data={branchSummaries} margin={{ top: 8, right: 12, left: 4, bottom: 8 }}><CartesianGrid vertical={false} stroke="#e2e8f0" strokeDasharray="3 3" /><XAxis dataKey="store_name" axisLine={false} tickLine={false} /><YAxis axisLine={false} tickLine={false} tickFormatter={(value) => `₹${value}`} /><Tooltip formatter={(value) => inr(Number(value))} /><Bar dataKey="sales_total" name="Sales" fill="#2563eb" radius={[5, 5, 0, 0]} /></BarChart></ResponsiveContainer> : <div className="grid h-full place-items-center text-sm text-slate-500">No branch sales data for this period.</div>}
+        </div>
+        <div className="overflow-auto"><table className="w-full text-left text-sm"><thead className="text-xs uppercase text-slate-500"><tr><th className="py-2 pr-4">Branch</th><th className="py-2 pr-4">Sales</th><th className="py-2 pr-4">Bills</th><th className="py-2 pr-4">Avg. bill</th><th className="py-2 pr-4">Products</th><th className="py-2">Low stock</th></tr></thead><tbody>{branchSummaries.map(branch => <tr key={branch.store_id} className="border-t dark:border-slate-800"><td className="py-3 pr-4 font-medium">{branch.store_name}</td><td className="py-3 pr-4">{inr(Number(branch.sales_total))}</td><td className="py-3 pr-4">{branch.bill_count}</td><td className="py-3 pr-4">{inr(Number(branch.average_bill))}</td><td className="py-3 pr-4">{branch.product_count}</td><td className="py-3">{branch.low_stock_count}</td></tr>)}</tbody></table></div>
+      </section>}
       <div className="grid gap-5 xl:grid-cols-2">
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
           <h2 className="font-semibold">Payment type breakdown</h2>

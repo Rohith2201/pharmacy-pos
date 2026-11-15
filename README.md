@@ -68,9 +68,10 @@ Create `.env.local` in the repository root. You can start from `.env.example`:
 ```dotenv
 NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=your-public-anon-or-publishable-key
+NEXT_PUBLIC_SITE_URL=https://your-production-domain.example
 ```
 
-These are public browser values. Never put a Supabase `service_role` secret in a `NEXT_PUBLIC_` variable or in client-side code. `.env.local` is ignored by Git; keep your own project's values there and enter them separately in your hosting provider for production.
+The Supabase values are public browser values. `NEXT_PUBLIC_SITE_URL` is the canonical production origin used by the sitemap and crawler rules. Never put a Supabase `service_role` secret in a `NEXT_PUBLIC_` variable or in client-side code. `.env.local` is ignored by Git; keep your own project's values there and enter them separately in your hosting provider for production.
 
 The Supabase browser client is in `src/lib/supabase.ts`. If these values are absent, the UI enters demo mode and data is not saved to Supabase.
 
@@ -141,6 +142,8 @@ npm run dev
 ```
 
 Open [http://localhost:3000/sign-in](http://localhost:3000/sign-in) and sign in with the Auth user email and password. The root route (`/`) redirects signed-in users to the dashboard for their role.
+
+The sign-in page includes a password recovery flow. Add `http://localhost:3000/reset-password` and your production URL ending in `/reset-password` to **Supabase → Authentication → URL Configuration → Redirect URLs** so recovery emails can return users to the app.
 
 ## Add users and branches
 
@@ -224,6 +227,8 @@ The branch selector in the sidebar changes the shared owner data scope across pa
 | Route | Access | Purpose |
 |---|---|---|
 | `/sign-in` | Public | Sign in with an existing Supabase Auth account |
+| `/forgot-password` | Public | Request a password reset email |
+| `/reset-password` | Public recovery link | Set a new password after opening a valid reset email link |
 | `/` | Signed-in users | Redirect to the user's dashboard |
 | `/dashboard` | Owner, billing | Store dashboard; owner All branches mode includes branch comparison |
 | `/billing` | Owner, billing | Create a single-branch invoice |
@@ -292,7 +297,9 @@ npm run build    # Production build
 npm start        # Serve a production build
 ```
 
-For a Vercel deployment, import the repository, set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` in the project's environment settings, and deploy. Apply the migrations to the target Supabase database before using the deployed app. Configure the Supabase Auth site URL and allowed redirect URLs for the deployed domain and local development domain.
+For a Vercel deployment, import the repository, set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and `NEXT_PUBLIC_SITE_URL` in the project's environment settings, and deploy. Set the site URL to the production domain without a trailing path, for example `https://store.example.com`. Apply the migrations to the target Supabase database before using the deployed app. Configure the Supabase Auth site URL and allowed redirect URLs for the deployed domain and local development domain.
+
+The public sitemap at `/sitemap.xml` lists the store home page and sign-in page. `/robots.txt` points crawlers to it, allows those public pages, and disallows authenticated routes and password recovery forms. `/crawlers.txt` is a brief supplemental note; `robots.txt` is the crawler policy understood by search engines.
 
 Camera-based scanning needs browser camera permission and a secure context; localhost and HTTPS deployments are supported by modern browsers. Barcode text entry remains available without camera access.
 

@@ -1,0 +1,4 @@
+# Public pages: / and /sign-in.
+# Authenticated business pages and password recovery forms are private app screens.
+# The machine-readable crawler rules are in /robots.txt.
+# Sitemap: /sitemap.xml

@@ -57,7 +57,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (loading) return;
-    if (!loggedIn && pathname !== "/" && pathname !== "/sign-in") {
+    const publicAuthRoute = pathname === "/sign-in" || pathname === "/forgot-password" || pathname === "/reset-password";
+    if (!loggedIn && pathname !== "/" && !publicAuthRoute) {
       router.replace("/sign-in");
     } else if (loggedIn && profile && (pathname === "/" || pathname === "/sign-in")) {
       router.replace(profile.role === "admin" ? "/admin/dashboard" : "/dashboard");
@@ -88,7 +89,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       ? billingNavigation
       : ownerNavigation;
 
-  if (pathname === "/" || pathname === "/sign-in") return <>{children}</>;
+  if (pathname === "/" || pathname === "/sign-in" || pathname === "/forgot-password" || pathname === "/reset-password") return <>{children}</>;
 
   return (
     <div className={dark ? "dark" : ""}>

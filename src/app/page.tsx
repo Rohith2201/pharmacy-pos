@@ -11,6 +11,7 @@ import {
   Sparkles,
   Store,
 } from "lucide-react";
+import { SpeedInsights } from "@vercel/speed-insights/next";
 
 export default function Home() {
   return (
@@ -32,6 +33,7 @@ export default function Home() {
             </div>
           </div>
         </nav>
+        <SpeedInsights />
 
         <div className="mx-auto max-w-7xl px-6 lg:px-10">
           <div className="flex flex-col items-center justify-between gap-3 rounded-2xl bg-emerald-900 px-5 py-3 text-center text-sm text-white shadow-lg shadow-emerald-900/10 sm:flex-row sm:text-left">

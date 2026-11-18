@@ -4,7 +4,15 @@ import { Dashboard } from "@/app/dashboard/dashboard";
 import { useApp } from "@/components/app-provider";
 
 export default function DashboardPage() {
-  const { summary, branchSummaries, invoices, products, profile, paymentSummary, allBranches } = useApp();
+  const {
+    summary,
+    branchSummaries,
+    invoices,
+    products,
+    profile,
+    paymentSummary,
+    allBranches,
+  } = useApp();
   return (
     <Dashboard
       summary={summary}

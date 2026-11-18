@@ -28,10 +28,12 @@ export function SearchableSelect<T>({
 }: SearchableSelectProps<T>) {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
-  const selected = items.find(item => getValue(item) === value);
+  const selected = items.find((item) => getValue(item) === value);
   const filteredItems = useMemo(() => {
     const search = query.trim().toLowerCase();
-    return items.filter(item => !search || getLabel(item).toLowerCase().includes(search));
+    return items.filter(
+      (item) => !search || getLabel(item).toLowerCase().includes(search),
+    );
   }, [items, query, getLabel]);
 
   return (
@@ -40,7 +42,7 @@ export function SearchableSelect<T>({
         <input
           required={required && !selected}
           value={selected && !open ? getLabel(selected) : query}
-          onChange={event => {
+          onChange={(event) => {
             setQuery(event.target.value);
             onChange("");
             setOpen(true);
@@ -58,7 +60,7 @@ export function SearchableSelect<T>({
           <button
             type="button"
             aria-label="Clear selection"
-            onMouseDown={event => event.preventDefault()}
+            onMouseDown={(event) => event.preventDefault()}
             onClick={() => {
               setQuery("");
               onChange("");
@@ -72,22 +74,32 @@ export function SearchableSelect<T>({
       </div>
       {open && (
         <div className="absolute left-0 right-0 top-full z-20 mt-1 max-h-56 overflow-auto rounded-lg border bg-white shadow-lg dark:border-slate-700 dark:bg-slate-800">
-          {filteredItems.length ? filteredItems.map(item => (
-            <button
-              type="button"
-              key={getValue(item)}
-              onMouseDown={event => event.preventDefault()}
-              onClick={() => {
-                onChange(getValue(item));
-                setQuery("");
-                setOpen(false);
-              }}
-              className="flex w-full items-center justify-between px-3 py-2 text-left text-sm hover:bg-blue-50 dark:hover:bg-slate-700"
-            >
-              <span className="truncate">{getLabel(item)}</span>
-              {getDescription && <span className="ml-3 shrink-0 text-xs text-slate-500">{getDescription(item)}</span>}
-            </button>
-          )) : <p className="px-3 py-2 text-sm text-slate-500">No matching options.</p>}
+          {filteredItems.length ? (
+            filteredItems.map((item) => (
+              <button
+                type="button"
+                key={getValue(item)}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => {
+                  onChange(getValue(item));
+                  setQuery("");
+                  setOpen(false);
+                }}
+                className="flex w-full items-center justify-between px-3 py-2 text-left text-sm hover:bg-blue-50 dark:hover:bg-slate-700"
+              >
+                <span className="truncate">{getLabel(item)}</span>
+                {getDescription && (
+                  <span className="ml-3 shrink-0 text-xs text-slate-500">
+                    {getDescription(item)}
+                  </span>
+                )}
+              </button>
+            ))
+          ) : (
+            <p className="px-3 py-2 text-sm text-slate-500">
+              No matching options.
+            </p>
+          )}
         </div>
       )}
     </div>

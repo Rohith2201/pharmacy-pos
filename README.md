@@ -25,6 +25,8 @@ This guide is for developers who want to run their own copy. You will need to cr
 
 - Billing with Cash, UPI, and Card payment methods, customer details, discounts, and invoice generation.
 - Product catalog and inventory for Medical and Fancy categories, with barcode scanning and product-label OCR for batch and date entry.
+- Expiry tracking for products nearing expiry and expired units still in stock.
+- Product sales performance rankings by units and revenue, compared with current stock to identify slow sellers.
 - Invoice history with individual PDF downloads and permitted cancellation.
 - Customer purchase history, stock movement history, and audit events.
 - Branch switching for owners. Owners with multiple branches start in the All branches view; owners with one branch start in their active branch. Branch-specific workflows such as billing and settings require a single selected branch.
@@ -77,7 +79,7 @@ The Supabase browser client is in `src/lib/supabase.ts`. If these values are abs
 
 ### 3. Create the database schema
 
-In your Supabase project's **SQL Editor**, run every SQL file in `supabase/migrations/` exactly once, in ascending numeric filename order, from `001_billing_schema.sql` through `022_owner_global_all_branches.sql`.
+In your Supabase project's **SQL Editor**, run every SQL file in `supabase/migrations/` exactly once, in ascending numeric filename order, from `001_billing_schema.sql` through `023_product_sales_performance.sql`.
 
 The SQL migrations create the tables, functions, indexes, triggers, and RLS policies expected by the application. They are ordered changes to the schema: apply them all to a new project, and do not rerun an already-applied migration. If you are bringing an existing database up to date, run only migrations that database has not applied.
 
@@ -216,11 +218,11 @@ Keep the UUIDs in quotes and replace both placeholders. Once that admin can sign
 
 | Role | Access |
 |---|---|
-| `owner` | Dashboard, billing, products, invoice history, customer history, stock movements, audit log, settings, and team directory for linked branches. With multiple linked branches, the initial scope is All branches; a manually selected branch remains selected until changed. |
-| `billing` | Dashboard, billing, products, and invoice history for the active branch. Invoice visibility and cancellation are limited by database rules; billing users can see/download only invoices they created. |
-| `admin` | Admin dashboard, branches and branch hierarchy, cross-branch products, invoices, reports, users, stock movements, audit log, and admin settings. |
+| `owner` | Dashboard, billing, products, expiry tracking, product sales performance, invoice history, customer history, stock movements, audit log, settings, and team directory for linked branches. With multiple linked branches, the initial scope is All branches; a manually selected branch remains selected until changed. |
+| `billing` | Dashboard, billing, products, expiry tracking, and invoice history for the active branch. Invoice visibility and cancellation are limited by database rules; billing users can see/download only invoices they created. |
+| `admin` | Admin dashboard, branches and branch hierarchy, cross-branch products, expiry tracking, product sales performance, invoices, reports, users, stock movements, audit log, and admin settings. |
 
-The branch selector in the sidebar changes the shared owner data scope across pages. Creating an invoice and editing store settings operate on one branch at a time. Product records and stock history show a branch label in All branches mode. Admin actions are governed by database role checks and RLS, not only by whether a page link is visible.
+The branch selector in the sidebar changes the shared owner data scope across pages. Creating an invoice and editing store settings operate on one branch at a time. Product records and stock history show a branch label in All branches mode. Sidebar destinations are grouped under Inventory, Analytics, Records, and Management. Admin actions are governed by database role checks and RLS, not only by whether a page link is visible.
 
 ## Routes
 
@@ -233,6 +235,8 @@ The branch selector in the sidebar changes the shared owner data scope across pa
 | `/dashboard` | Owner, billing | Store dashboard; owner All branches mode includes branch comparison |
 | `/billing` | Owner, billing | Create a single-branch invoice |
 | `/products` | Owner, billing | View and manage products permitted for the current role |
+| `/expiry-tracking` | Owner, billing, admin | Review products expiring within 90 days and expired stock; owners and admins can filter across branches |
+| `/product-performance` | Owner, admin | Rank products by units sold or revenue and compare sales with current stock; supports date and branch filters |
 | `/invoices` | Owner, billing | Invoice history, view, download, and permitted cancellation |
 | `/customers` | Owner, admin | Search customer purchase history |
 | `/stock-movements` | Owner, admin | Review movements and adjust stock |
@@ -248,6 +252,8 @@ The branch selector in the sidebar changes the shared owner data scope across pa
 | `/admin/reports` | Admin | Date-range branch reports |
 | `/admin/users` | Admin | Assign existing Auth users to application roles and branches |
 | `/admin/settings` | Admin | View platform branch coverage |
+
+The sidebar keeps Dashboard and Billing as direct links. Inventory contains product, expiry, and stock-movement pages; Analytics contains product performance and admin reports; Records contains invoices, customer history, and audit events; Management contains branches, users, team, and settings.
 
 The shared shell and navigation are in `src/components/app-shell.tsx`; route pages are in `src/app/`.
 
@@ -279,6 +285,7 @@ Run these in order. The migrations are the source of truth for the app's schema 
 | `020_owner_team_all_branches.sql` | Owner staff directory across all assigned branches |
 | `021_owner_all_branch_summaries.sql` | Owner combined and per-branch sales/inventory summaries |
 | `022_owner_global_all_branches.sql` | Owner all-branch reads, payment summary, and cross-branch stock adjustment |
+| `023_product_sales_performance.sql` | Role-checked owner/admin product sales aggregation with date and branch filters and current stock |
 
 ## Optional sample products
 
@@ -328,7 +335,7 @@ The app-wide data state and owner branch scope are managed in `src/components/ap
 |---|---|
 | App says Supabase is not configured | Confirm `.env.local` exists in the project root and contains the two correctly named public variables, then restart `npm run dev`. |
 | Sign-in works but a user sees an access message | Confirm the Auth UUID has a `public.profiles` row with the intended role and an existing `store_id`. |
-| Owner cannot see a second branch | Confirm there is an `owner_store_access` row linking that owner UUID to the branch, and that migrations through 022 were applied. |
+| Owner cannot see a second branch | Confirm there is an `owner_store_access` row linking that owner UUID to the branch, and that migrations through 023 were applied. |
 | Database reports a missing function, column, or policy | Apply the missing migration files in order. Avoid rerunning earlier non-idempotent migrations on a database that already has them. |
 | Admin user form says Auth user was not found | Create the identity in Supabase Authentication first and copy its UUID exactly. |
 | Product or invoice data is empty | Check the active branch, the row's `store_id`, whether the product is active, user role, RLS policy, and whether all migrations are applied. |

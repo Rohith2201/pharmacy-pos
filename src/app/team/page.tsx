@@ -26,34 +26,120 @@ export default function TeamPage() {
     let active = true;
     setError("");
     setLoading(true);
-    void client.rpc("owner_team_members")
+    void client
+      .rpc("owner_team_members")
       .then(({ data, error: queryError }) => {
         if (!active) return;
         if (queryError) setError(queryError.message);
         else setStaff((data || []) as StaffMember[]);
         setLoading(false);
       });
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [client, profile?.role]);
 
-  const visibleStaff = staff.filter(member =>
-    (!branchFilter || member.store_id === branchFilter) &&
-    `${member.display_name || ""} ${member.contact_email || ""} ${member.phone_number || ""} ${member.address || ""} ${member.store_name}`.toLowerCase().includes(search.toLowerCase()),
+  const visibleStaff = staff.filter(
+    (member) =>
+      (!branchFilter || member.store_id === branchFilter) &&
+      `${member.display_name || ""} ${member.contact_email || ""} ${member.phone_number || ""} ${member.address || ""} ${member.store_name}`
+        .toLowerCase()
+        .includes(search.toLowerCase()),
   );
 
-  if (profile?.role !== "owner") return <p className="rounded-2xl bg-white p-6 text-sm text-slate-500 dark:bg-slate-900">Owner access required to view the team directory.</p>;
+  if (profile?.role !== "owner")
+    return (
+      <p className="rounded-2xl bg-white p-6 text-sm text-slate-500 dark:bg-slate-900">
+        Owner access required to view the team directory.
+      </p>
+    );
 
-  return <div className="space-y-5">
-    <div><p className="text-sm text-slate-500">Staff across your branches</p><h1 className="mt-1 text-2xl font-bold">Team</h1></div>
-    <div className="flex flex-wrap gap-2 rounded-2xl bg-white/70 p-2 dark:bg-slate-900/60">
-      <input aria-label="Search staff" value={search} onChange={event => setSearch(event.target.value)} placeholder="Search name, branch, or contact details..." className="min-w-48 flex-1 rounded-xl bg-slate-100 px-4 py-2.5 text-sm dark:bg-slate-800" />
-      <select aria-label="Filter staff by branch" value={branchFilter} onChange={event => setBranchFilter(event.target.value)} className="rounded-xl bg-slate-100 px-3 py-2.5 text-sm dark:bg-slate-800"><option value="">All branches</option>{branches.map(branch => <option key={branch.id} value={branch.id}>{branch.name}</option>)}</select>
+  return (
+    <div className="space-y-5">
+      <div>
+        <p className="text-sm text-slate-500">Staff across your branches</p>
+        <h1 className="mt-1 text-2xl font-bold">Team</h1>
+      </div>
+      <div className="flex flex-wrap gap-2 rounded-2xl bg-white/70 p-2 dark:bg-slate-900/60">
+        <input
+          aria-label="Search staff"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          placeholder="Search name, branch, or contact details..."
+          className="min-w-48 flex-1 rounded-xl bg-slate-100 px-4 py-2.5 text-sm dark:bg-slate-800"
+        />
+        <select
+          aria-label="Filter staff by branch"
+          value={branchFilter}
+          onChange={(event) => setBranchFilter(event.target.value)}
+          className="rounded-xl bg-slate-100 px-3 py-2.5 text-sm dark:bg-slate-800"
+        >
+          <option value="">All branches</option>
+          {branches.map((branch) => (
+            <option key={branch.id} value={branch.id}>
+              {branch.name}
+            </option>
+          ))}
+        </select>
+      </div>
+      {error && (
+        <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>
+      )}
+      <div className="overflow-auto rounded-2xl border bg-white dark:border-slate-800 dark:bg-slate-900">
+        <table className="w-full text-left text-sm">
+          <thead className="bg-slate-50 text-xs uppercase text-slate-500 dark:bg-slate-950">
+            <tr>
+              <th className="p-4">Staff member</th>
+              <th className="p-4">Branch</th>
+              <th className="p-4">Email</th>
+              <th className="p-4">Phone</th>
+              <th className="p-4">Address</th>
+            </tr>
+          </thead>
+          <tbody>
+            {visibleStaff.map((member) => (
+              <tr
+                key={member.user_id}
+                className="border-t align-top dark:border-slate-800"
+              >
+                <td className="p-4 font-medium">
+                  {member.display_name || "Unnamed user"}
+                </td>
+                <td className="p-4">{member.store_name || "Unknown branch"}</td>
+                <td className="p-4">
+                  {member.contact_email || (
+                    <span className="text-amber-600">Not provided</span>
+                  )}
+                </td>
+                <td className="p-4">
+                  {member.phone_number || (
+                    <span className="text-amber-600">Not provided</span>
+                  )}
+                </td>
+                <td className="max-w-64 p-4 text-slate-500">
+                  {member.address || "Not provided"}
+                </td>
+              </tr>
+            ))}
+            {!loading && !error && !visibleStaff.length && (
+              <tr>
+                <td className="p-6 text-slate-500" colSpan={5}>
+                  {staff.length
+                    ? "No staff match these filters."
+                    : "No staff are assigned to your branches yet."}
+                </td>
+              </tr>
+            )}
+            {loading && (
+              <tr>
+                <td className="p-6 text-slate-500" colSpan={5}>
+                  Loading staff...
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
     </div>
-    {error && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
-    <div className="overflow-auto rounded-2xl border bg-white dark:border-slate-800 dark:bg-slate-900"><table className="w-full text-left text-sm"><thead className="bg-slate-50 text-xs uppercase text-slate-500 dark:bg-slate-950"><tr><th className="p-4">Staff member</th><th className="p-4">Branch</th><th className="p-4">Email</th><th className="p-4">Phone</th><th className="p-4">Address</th></tr></thead><tbody>
-      {visibleStaff.map(member => <tr key={member.user_id} className="border-t align-top dark:border-slate-800"><td className="p-4 font-medium">{member.display_name || "Unnamed user"}</td><td className="p-4">{member.store_name || "Unknown branch"}</td><td className="p-4">{member.contact_email || <span className="text-amber-600">Not provided</span>}</td><td className="p-4">{member.phone_number || <span className="text-amber-600">Not provided</span>}</td><td className="max-w-64 p-4 text-slate-500">{member.address || "Not provided"}</td></tr>)}
-      {!loading && !error && !visibleStaff.length && <tr><td className="p-6 text-slate-500" colSpan={5}>{staff.length ? "No staff match these filters." : "No staff are assigned to your branches yet."}</td></tr>}
-      {loading && <tr><td className="p-6 text-slate-500" colSpan={5}>Loading staff...</td></tr>}
-    </tbody></table></div>
-  </div>;
+  );
 }

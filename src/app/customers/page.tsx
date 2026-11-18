@@ -47,11 +47,15 @@ export default function CustomerHistoryPage() {
       )
       .order("created_at", { ascending: false })
       .limit(100);
-    const scopedQuery = profile?.role === "owner"
-      ? allBranches
-        ? query.in("store_id", branches.map(branch => branch.id))
-        : query.eq("store_id", profile.active_store_id || profile.store_id)
-      : query;
+    const scopedQuery =
+      profile?.role === "owner"
+        ? allBranches
+          ? query.in(
+              "store_id",
+              branches.map((branch) => branch.id),
+            )
+          : query.eq("store_id", profile.active_store_id || profile.store_id)
+        : query;
     const result = /^\+?[\d\s()-]+$/.test(value)
       ? await scopedQuery.eq("customer_phone", value.replace(/[\s()-]/g, ""))
       : await scopedQuery.ilike(
@@ -102,7 +106,9 @@ export default function CustomerHistoryPage() {
         <p className="text-sm text-slate-500">Find previous purchases</p>
         <h1 className="mt-1 text-2xl font-bold">Customer history</h1>
         <p className="mt-1 text-sm text-slate-500">
-          {allBranches ? "Search purchases across all your branches." : "Search by customer name or phone number in the active branch."}
+          {allBranches
+            ? "Search purchases across all your branches."
+            : "Search by customer name or phone number in the active branch."}
         </p>
       </div>
       <form
@@ -129,7 +135,9 @@ export default function CustomerHistoryPage() {
       )}
       {searched && !loading && !error && !invoices.length && (
         <p className="rounded-2xl border bg-white p-6 text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-900">
-          {allBranches ? "No matching invoices found across your branches." : "No matching invoices found for this branch."}
+          {allBranches
+            ? "No matching invoices found across your branches."
+            : "No matching invoices found for this branch."}
         </p>
       )}
       <div className="space-y-3">

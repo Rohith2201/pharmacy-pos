@@ -146,14 +146,36 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     primaryRoutes.includes(href),
   );
   const navigationGroups = [
-    { label: "Inventory", routes: ["/products", "/admin/products", "/expiry-tracking", "/stock-movements"] },
+    {
+      label: "Inventory",
+      routes: [
+        "/products",
+        "/admin/products",
+        "/expiry-tracking",
+        "/stock-movements",
+      ],
+    },
     { label: "Analytics", routes: ["/product-performance", "/admin/reports"] },
-    { label: "Records", routes: ["/invoices", "/admin/invoices", "/customers", "/audit-log"] },
-    { label: "Management", routes: ["/admin/branches", "/admin/users", "/team", "/settings", "/admin/settings"] },
-  ].map(({ label, routes }) => ({
-    label,
-    items: visibleNavigation.filter(([, , href]) => routes.includes(href)),
-  })).filter((group) => group.items.length > 0);
+    {
+      label: "Records",
+      routes: ["/invoices", "/admin/invoices", "/customers", "/audit-log"],
+    },
+    {
+      label: "Management",
+      routes: [
+        "/admin/branches",
+        "/admin/users",
+        "/team",
+        "/settings",
+        "/admin/settings",
+      ],
+    },
+  ]
+    .map(({ label, routes }) => ({
+      label,
+      items: visibleNavigation.filter(([, , href]) => routes.includes(href)),
+    }))
+    .filter((group) => group.items.length > 0);
   const activeNavigationGroup = pathname.startsWith("/admin/branch/")
     ? "Management"
     : navigationGroups.find((group) =>
@@ -287,8 +309,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             })}
             {navigationGroups.map(({ label, items }) => {
               const isOpen = openNavigationGroup === label;
-              const isActive = items.some(([, , href]) => href === pathname) ||
-                (label === "Management" && pathname.startsWith("/admin/branch/"));
+              const isActive =
+                items.some(([, , href]) => href === pathname) ||
+                (label === "Management" &&
+                  pathname.startsWith("/admin/branch/"));
               const groupId = `sidebar-${label.toLowerCase()}-navigation`;
               return (
                 <div key={label} className="pt-1">

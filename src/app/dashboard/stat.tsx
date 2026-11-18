@@ -1,7 +1,6 @@
 import { CircleDollarSign } from "lucide-react";
 
-export
-function Stat({
+export function Stat({
   title,
   value,
   icon: Icon,

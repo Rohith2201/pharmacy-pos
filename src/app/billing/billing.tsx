@@ -1,14 +1,23 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Camera, FileText, PackageCheck, Search, ShoppingCart, X } from "lucide-react";
+import {
+  Camera,
+  FileText,
+  PackageCheck,
+  Search,
+  ShoppingCart,
+  X,
+} from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase";
 import { CartLine, Product, inr } from "@/components/shared";
 
 type BarcodeDetectorLike = {
   detect: (source: HTMLVideoElement) => Promise<Array<{ rawValue: string }>>;
 };
-type BarcodeDetectorConstructor = new (options?: { formats?: string[] }) => BarcodeDetectorLike;
+type BarcodeDetectorConstructor = new (options?: {
+  formats?: string[];
+}) => BarcodeDetectorLike;
 type BarcodeWindow = Window & { BarcodeDetector?: BarcodeDetectorConstructor };
 
 export function Billing({
@@ -66,7 +75,9 @@ export function Billing({
       setCameraError("");
       const BarcodeDetector = (window as BarcodeWindow).BarcodeDetector;
       if (!BarcodeDetector) {
-        setCameraError("Camera barcode scanning is not supported in this browser. Use barcode search instead.");
+        setCameraError(
+          "Camera barcode scanning is not supported in this browser. Use barcode search instead.",
+        );
         return;
       }
       if (!navigator.mediaDevices?.getUserMedia) {
@@ -74,22 +85,29 @@ export function Billing({
         return;
       }
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false });
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: "environment" } },
+          audio: false,
+        });
         if (cancelled || !videoRef.current) {
-          stream.getTracks().forEach(track => track.stop());
+          stream.getTracks().forEach((track) => track.stop());
           return;
         }
         cameraStreamRef.current = stream;
         videoRef.current.srcObject = stream;
         await videoRef.current.play();
-        const detector = new BarcodeDetector({ formats: ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "qr_code"] });
+        const detector = new BarcodeDetector({
+          formats: ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "qr_code"],
+        });
         const scan = async () => {
           if (cancelled || !videoRef.current) return;
           try {
             const detected = await detector.detect(videoRef.current);
             const value = detected[0]?.rawValue?.trim();
             if (value) {
-              const product = products.find(item => item.active && item.barcode === value);
+              const product = products.find(
+                (item) => item.active && item.barcode === value,
+              );
               if (product) {
                 add(product);
                 setMessage(`${product.name} added from barcode.`);
@@ -99,22 +117,26 @@ export function Billing({
               setCameraError(`No product found for barcode ${value}.`);
             }
           } catch {
-            setCameraError("Unable to read the barcode. Keep it inside the frame.");
+            setCameraError(
+              "Unable to read the barcode. Keep it inside the frame.",
+            );
           }
           frameId = window.requestAnimationFrame(() => void scan());
         };
         frameId = window.requestAnimationFrame(() => void scan());
       } catch (error) {
-        setCameraError(error instanceof DOMException && error.name === "NotAllowedError"
-          ? "Camera permission was denied. Allow camera access and try again."
-          : "Unable to start the camera.");
+        setCameraError(
+          error instanceof DOMException && error.name === "NotAllowedError"
+            ? "Camera permission was denied. Allow camera access and try again."
+            : "Unable to start the camera.",
+        );
       }
     };
     void startCamera();
     return () => {
       cancelled = true;
       window.cancelAnimationFrame(frameId);
-      cameraStreamRef.current?.getTracks().forEach(track => track.stop());
+      cameraStreamRef.current?.getTracks().forEach((track) => track.stop());
       cameraStreamRef.current = null;
     };
   }, [add, cameraOpen, products]);
@@ -128,7 +150,10 @@ export function Billing({
     setMessage("");
     try {
       const { error } = await client.rpc("create_invoice", {
-        line_items: cart.map((p) => ({ product_id: p.id, quantity: p.quantity })),
+        line_items: cart.map((p) => ({
+          product_id: p.id,
+          quantity: p.quantity,
+        })),
         customer_name_input: customer,
         customer_phone_input: phone,
         prescribed_by_input: prescribedBy,
@@ -150,7 +175,17 @@ export function Billing({
     } finally {
       setSaving(false);
     }
-  }, [address, cart, client, customer, discountValue, mode, onSaved, phone, prescribedBy]);
+  }, [
+    address,
+    cart,
+    client,
+    customer,
+    discountValue,
+    mode,
+    onSaved,
+    phone,
+    prescribedBy,
+  ]);
   useEffect(() => {
     const listener = (e: KeyboardEvent) => {
       if (e.ctrlKey && e.key === "Enter") void save();
@@ -171,12 +206,30 @@ export function Billing({
               <div className="mb-3 flex items-center justify-between">
                 <div>
                   <h2 className="font-semibold">Scan product barcode</h2>
-                  <p className="text-xs text-slate-500">Center the barcode in the camera</p>
+                  <p className="text-xs text-slate-500">
+                    Center the barcode in the camera
+                  </p>
                 </div>
-                <button type="button" onClick={() => setCameraOpen(false)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800" aria-label="Close camera scanner"><X size={18} /></button>
+                <button
+                  type="button"
+                  onClick={() => setCameraOpen(false)}
+                  className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+                  aria-label="Close camera scanner"
+                >
+                  <X size={18} />
+                </button>
               </div>
-              <video ref={videoRef} className="aspect-video w-full rounded-xl bg-black object-cover" muted playsInline />
-              {cameraError && <p className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-700">{cameraError}</p>}
+              <video
+                ref={videoRef}
+                className="aspect-video w-full rounded-xl bg-black object-cover"
+                muted
+                playsInline
+              />
+              {cameraError && (
+                <p className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-700">
+                  {cameraError}
+                </p>
+              )}
             </div>
           </div>
         )}
@@ -220,22 +273,28 @@ export function Billing({
             </button>
             {query && (
               <div className="absolute top-14 z-10 w-full rounded-xl border bg-white shadow-lg dark:border-slate-700 dark:bg-slate-900">
-                {matches.length ? matches.map((p) => (
-                  <button
-                    type="button"
-                    key={p.id}
-                    onClick={() => add(p)}
-                    className="flex w-full justify-between border-b p-3 text-left text-sm last:border-0 hover:bg-slate-50 dark:border-slate-800"
-                  >
-                    <span>
-                      <b>{p.name}</b>
-                      <small className="ml-2 text-slate-500">
-                        {p.company || p.barcode}
-                      </small>
-                    </span>
-                    <b>{inr(p.price)}</b>
-                  </button>
-                )) : <p className="p-4 text-sm text-slate-500">No matching products found.</p>}
+                {matches.length ? (
+                  matches.map((p) => (
+                    <button
+                      type="button"
+                      key={p.id}
+                      onClick={() => add(p)}
+                      className="flex w-full justify-between border-b p-3 text-left text-sm last:border-0 hover:bg-slate-50 dark:border-slate-800"
+                    >
+                      <span>
+                        <b>{p.name}</b>
+                        <small className="ml-2 text-slate-500">
+                          {p.company || p.barcode}
+                        </small>
+                      </span>
+                      <b>{inr(p.price)}</b>
+                    </button>
+                  ))
+                ) : (
+                  <p className="p-4 text-sm text-slate-500">
+                    No matching products found.
+                  </p>
+                )}
               </div>
             )}
           </div>
@@ -335,23 +394,57 @@ export function Billing({
         <div className="h-fit rounded-2xl border bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 xl:sticky xl:top-20">
           <div className="border-b pb-4 dark:border-slate-800">
             <h2 className="font-semibold">Invoice summary</h2>
-            <p className="mt-1 text-xs text-slate-500">Customer and payment details</p>
+            <p className="mt-1 text-xs text-slate-500">
+              Customer and payment details
+            </p>
           </div>
           <div className="mt-4 space-y-5">
             <section>
-              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">Customer details</p>
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">
+                Customer details
+              </p>
               <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-1">
-                <input value={customer} onChange={(e) => setCustomer(e.target.value)} placeholder="Customer name (optional)" className="w-full rounded-lg border px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-800" />
-                <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Customer phone (optional)" className="w-full rounded-lg border px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-800" />
-                <input value={prescribedBy} onChange={(e) => setPrescribedBy(e.target.value)} placeholder="Prescribed by (optional)" className="w-full rounded-lg border px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-800 sm:col-span-2 xl:col-span-1" />
-                <textarea value={address} onChange={(e) => setAddress(e.target.value)} placeholder="Address (optional)" rows={2} className="w-full resize-none rounded-lg border px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-800 sm:col-span-2 xl:col-span-1" />
+                <input
+                  value={customer}
+                  onChange={(e) => setCustomer(e.target.value)}
+                  placeholder="Customer name (optional)"
+                  className="w-full rounded-lg border px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-800"
+                />
+                <input
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder="Customer phone (optional)"
+                  className="w-full rounded-lg border px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-800"
+                />
+                <input
+                  value={prescribedBy}
+                  onChange={(e) => setPrescribedBy(e.target.value)}
+                  placeholder="Prescribed by (optional)"
+                  className="w-full rounded-lg border px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-800 sm:col-span-2 xl:col-span-1"
+                />
+                <textarea
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
+                  placeholder="Address (optional)"
+                  rows={2}
+                  className="w-full resize-none rounded-lg border px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-800 sm:col-span-2 xl:col-span-1"
+                />
               </div>
             </section>
             <section className="border-t pt-4 dark:border-slate-800">
-              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">Amount</p>
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">
+                Amount
+              </p>
               <div className="flex items-center justify-between text-sm">
                 <span>Discount %</span>
-                <input value={discount} onChange={(e) => setDiscount(e.target.value)} type="number" min="0" max="100" className="w-20 rounded-lg border px-2 py-2 text-right dark:border-slate-700 dark:bg-slate-800" />
+                <input
+                  value={discount}
+                  onChange={(e) => setDiscount(e.target.value)}
+                  type="number"
+                  min="0"
+                  max="100"
+                  className="w-20 rounded-lg border px-2 py-2 text-right dark:border-slate-700 dark:bg-slate-800"
+                />
               </div>
               <div className="mt-3 flex justify-between text-sm text-slate-500">
                 <span>Subtotal</span>
@@ -363,18 +456,20 @@ export function Billing({
               </div>
             </section>
             <section className="border-t pt-4 dark:border-slate-800">
-              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">Payment method</p>
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">
+                Payment method
+              </p>
               <div className="grid grid-cols-3 gap-2">
-              {(["Cash", "UPI", "Card"] as const).map((item) => (
-                <button
-                  type="button"
-                  key={item}
-                  onClick={() => setMode(item)}
-                  className={`rounded-lg border p-2 text-xs ${mode === item ? "border-blue-500 bg-blue-50 text-blue-700" : "dark:border-slate-700"}`}
-                >
-                  {item}
-                </button>
-              ))}
+                {(["Cash", "UPI", "Card"] as const).map((item) => (
+                  <button
+                    type="button"
+                    key={item}
+                    onClick={() => setMode(item)}
+                    className={`rounded-lg border p-2 text-xs ${mode === item ? "border-blue-500 bg-blue-50 text-blue-700" : "dark:border-slate-700"}`}
+                  >
+                    {item}
+                  </button>
+                ))}
               </div>
             </section>
             {message && (
@@ -387,7 +482,8 @@ export function Billing({
               onClick={() => void save()}
               className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-blue-600 font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              <FileText size={18} /> {saving ? "Saving invoice..." : "Generate invoice"}
+              <FileText size={18} />{" "}
+              {saving ? "Saving invoice..." : "Generate invoice"}
             </button>
           </div>
         </div>

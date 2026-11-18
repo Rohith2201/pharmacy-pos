@@ -10,7 +10,12 @@ export function AdminOnly({ children }: { children: React.ReactNode }) {
   useEffect(() => setMounted(true), []);
 
   if (!mounted) {
-    return <div className="min-h-24 rounded-2xl bg-slate-50 dark:bg-slate-950" aria-busy="true" />;
+    return (
+      <div
+        className="min-h-24 rounded-2xl bg-slate-50 dark:bg-slate-950"
+        aria-busy="true"
+      />
+    );
   }
 
   if (profile?.role !== "admin") {

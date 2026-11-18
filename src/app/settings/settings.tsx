@@ -27,7 +27,9 @@ export function SettingsPanel({
     if (!client || !profile) return;
     void client
       .from("store_settings")
-      .select("store_name,address,gstin,drug_licence_no,invoice_footer,max_discount_percent")
+      .select(
+        "store_name,address,gstin,drug_licence_no,invoice_footer,max_discount_percent",
+      )
       .eq("store_id", profile.store_id)
       .maybeSingle()
       .then(({ data, error }) => {
@@ -82,15 +84,84 @@ export function SettingsPanel({
           </p>
         </div>
       ) : (
-        <form onSubmit={save} className="grid gap-4 rounded-2xl border bg-white p-6 sm:grid-cols-2 dark:border-slate-800 dark:bg-slate-900">
-          <label className="text-sm text-slate-500">Store name<input required value={values.store_name} onChange={(e) => setValues({ ...values, store_name: e.target.value })} className="mt-1 w-full rounded-lg border p-2.5 text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white" /></label>
-          <label className="text-sm text-slate-500">GSTIN<input value={values.gstin} onChange={(e) => setValues({ ...values, gstin: e.target.value })} className="mt-1 w-full rounded-lg border p-2.5 text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white" /></label>
-          <label className="text-sm text-slate-500 sm:col-span-2">Address<textarea value={values.address} onChange={(e) => setValues({ ...values, address: e.target.value })} rows={2} className="mt-1 w-full rounded-lg border p-2.5 text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white" /></label>
-          <label className="text-sm text-slate-500">Drug licence number<input value={values.drug_licence_no} onChange={(e) => setValues({ ...values, drug_licence_no: e.target.value })} className="mt-1 w-full rounded-lg border p-2.5 text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white" /></label>
-          <label className="text-sm text-slate-500">Maximum discount %<input required type="number" min="0" max="100" step="0.01" value={values.max_discount_percent} onChange={(e) => setValues({ ...values, max_discount_percent: e.target.value })} className="mt-1 w-full rounded-lg border p-2.5 text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white" /></label>
-          <label className="text-sm text-slate-500 sm:col-span-2">Invoice footer<textarea value={values.invoice_footer} onChange={(e) => setValues({ ...values, invoice_footer: e.target.value })} rows={2} className="mt-1 w-full rounded-lg border p-2.5 text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white" /></label>
-          {message && <p className="rounded-lg bg-blue-50 p-3 text-sm text-blue-800 sm:col-span-2">{message}</p>}
-          <button className="rounded-lg bg-blue-600 px-4 py-2.5 font-semibold text-white sm:col-span-2">Save settings</button>
+        <form
+          onSubmit={save}
+          className="grid gap-4 rounded-2xl border bg-white p-6 sm:grid-cols-2 dark:border-slate-800 dark:bg-slate-900"
+        >
+          <label className="text-sm text-slate-500">
+            Store name
+            <input
+              required
+              value={values.store_name}
+              onChange={(e) =>
+                setValues({ ...values, store_name: e.target.value })
+              }
+              className="mt-1 w-full rounded-lg border p-2.5 text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+            />
+          </label>
+          <label className="text-sm text-slate-500">
+            GSTIN
+            <input
+              value={values.gstin}
+              onChange={(e) => setValues({ ...values, gstin: e.target.value })}
+              className="mt-1 w-full rounded-lg border p-2.5 text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+            />
+          </label>
+          <label className="text-sm text-slate-500 sm:col-span-2">
+            Address
+            <textarea
+              value={values.address}
+              onChange={(e) =>
+                setValues({ ...values, address: e.target.value })
+              }
+              rows={2}
+              className="mt-1 w-full rounded-lg border p-2.5 text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+            />
+          </label>
+          <label className="text-sm text-slate-500">
+            Drug licence number
+            <input
+              value={values.drug_licence_no}
+              onChange={(e) =>
+                setValues({ ...values, drug_licence_no: e.target.value })
+              }
+              className="mt-1 w-full rounded-lg border p-2.5 text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+            />
+          </label>
+          <label className="text-sm text-slate-500">
+            Maximum discount %
+            <input
+              required
+              type="number"
+              min="0"
+              max="100"
+              step="0.01"
+              value={values.max_discount_percent}
+              onChange={(e) =>
+                setValues({ ...values, max_discount_percent: e.target.value })
+              }
+              className="mt-1 w-full rounded-lg border p-2.5 text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+            />
+          </label>
+          <label className="text-sm text-slate-500 sm:col-span-2">
+            Invoice footer
+            <textarea
+              value={values.invoice_footer}
+              onChange={(e) =>
+                setValues({ ...values, invoice_footer: e.target.value })
+              }
+              rows={2}
+              className="mt-1 w-full rounded-lg border p-2.5 text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+            />
+          </label>
+          {message && (
+            <p className="rounded-lg bg-blue-50 p-3 text-sm text-blue-800 sm:col-span-2">
+              {message}
+            </p>
+          )}
+          <button className="rounded-lg bg-blue-600 px-4 py-2.5 font-semibold text-white sm:col-span-2">
+            Save settings
+          </button>
         </form>
       )}
     </div>

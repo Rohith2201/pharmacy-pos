@@ -1,12 +1,36 @@
- "use client";
+"use client";
 
-import { CircleDollarSign, FileText, Package, ShoppingCart } from "lucide-react";
-import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { BranchSummary, Invoice, PaymentSummary, Product, Summary, inr } from "@/components/shared";
+import {
+  CircleDollarSign,
+  FileText,
+  Package,
+  ShoppingCart,
+} from "lucide-react";
+import {
+  Area,
+  AreaChart,
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  Pie,
+  PieChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import {
+  BranchSummary,
+  Invoice,
+  PaymentSummary,
+  Product,
+  Summary,
+  inr,
+} from "@/components/shared";
 import { Stat } from "@/app/dashboard/stat";
 
-export
-function Dashboard({
+export function Dashboard({
   summary,
   branchSummaries,
   invoices,
@@ -88,7 +112,9 @@ function Dashboard({
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
           <h2 className="font-semibold">Recent sales</h2>
           <p className="mb-5 text-sm text-slate-500">
-            {allBranches ? "Recent invoices across all branches" : "Fetched from active invoices"}
+            {allBranches
+              ? "Recent invoices across all branches"
+              : "Fetched from active invoices"}
           </p>
           <div className="h-64">
             {chart.length ? (
@@ -147,27 +173,182 @@ function Dashboard({
           </div>
         </div>
       </div>
-      {allBranches && <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-        <div><h2 className="font-semibold">Branch comparison</h2><p className="text-sm text-slate-500">Sales, bills, and inventory for the last 30 days</p></div>
-        <div className="h-72">
-          {branchSummaries.length ? <ResponsiveContainer><BarChart data={branchSummaries} margin={{ top: 8, right: 12, left: 4, bottom: 8 }}><CartesianGrid vertical={false} stroke="#e2e8f0" strokeDasharray="3 3" /><XAxis dataKey="store_name" axisLine={false} tickLine={false} /><YAxis axisLine={false} tickLine={false} tickFormatter={(value) => `₹${value}`} /><Tooltip formatter={(value) => inr(Number(value))} /><Bar dataKey="sales_total" name="Sales" fill="#2563eb" radius={[5, 5, 0, 0]} /></BarChart></ResponsiveContainer> : <div className="grid h-full place-items-center text-sm text-slate-500">No branch sales data for this period.</div>}
-        </div>
-        <div className="overflow-auto"><table className="w-full text-left text-sm"><thead className="text-xs uppercase text-slate-500"><tr><th className="py-2 pr-4">Branch</th><th className="py-2 pr-4">Sales</th><th className="py-2 pr-4">Bills</th><th className="py-2 pr-4">Avg. bill</th><th className="py-2 pr-4">Products</th><th className="py-2">Low stock</th></tr></thead><tbody>{branchSummaries.map(branch => <tr key={branch.store_id} className="border-t dark:border-slate-800"><td className="py-3 pr-4 font-medium">{branch.store_name}</td><td className="py-3 pr-4">{inr(Number(branch.sales_total))}</td><td className="py-3 pr-4">{branch.bill_count}</td><td className="py-3 pr-4">{inr(Number(branch.average_bill))}</td><td className="py-3 pr-4">{branch.product_count}</td><td className="py-3">{branch.low_stock_count}</td></tr>)}</tbody></table></div>
-      </section>}
+      {allBranches && (
+        <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <div>
+            <h2 className="font-semibold">Branch comparison</h2>
+            <p className="text-sm text-slate-500">
+              Sales, bills, and inventory for the last 30 days
+            </p>
+          </div>
+          <div className="h-72">
+            {branchSummaries.length ? (
+              <ResponsiveContainer>
+                <BarChart
+                  data={branchSummaries}
+                  margin={{ top: 8, right: 12, left: 4, bottom: 8 }}
+                >
+                  <CartesianGrid
+                    vertical={false}
+                    stroke="#e2e8f0"
+                    strokeDasharray="3 3"
+                  />
+                  <XAxis
+                    dataKey="store_name"
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <YAxis
+                    axisLine={false}
+                    tickLine={false}
+                    tickFormatter={(value) => `₹${value}`}
+                  />
+                  <Tooltip formatter={(value) => inr(Number(value))} />
+                  <Bar
+                    dataKey="sales_total"
+                    name="Sales"
+                    fill="#2563eb"
+                    radius={[5, 5, 0, 0]}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="grid h-full place-items-center text-sm text-slate-500">
+                No branch sales data for this period.
+              </div>
+            )}
+          </div>
+          <div className="overflow-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="text-xs uppercase text-slate-500">
+                <tr>
+                  <th className="py-2 pr-4">Branch</th>
+                  <th className="py-2 pr-4">Sales</th>
+                  <th className="py-2 pr-4">Bills</th>
+                  <th className="py-2 pr-4">Avg. bill</th>
+                  <th className="py-2 pr-4">Products</th>
+                  <th className="py-2">Low stock</th>
+                </tr>
+              </thead>
+              <tbody>
+                {branchSummaries.map((branch) => (
+                  <tr
+                    key={branch.store_id}
+                    className="border-t dark:border-slate-800"
+                  >
+                    <td className="py-3 pr-4 font-medium">
+                      {branch.store_name}
+                    </td>
+                    <td className="py-3 pr-4">
+                      {inr(Number(branch.sales_total))}
+                    </td>
+                    <td className="py-3 pr-4">{branch.bill_count}</td>
+                    <td className="py-3 pr-4">
+                      {inr(Number(branch.average_bill))}
+                    </td>
+                    <td className="py-3 pr-4">{branch.product_count}</td>
+                    <td className="py-3">{branch.low_stock_count}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
       <div className="grid gap-5 xl:grid-cols-2">
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
           <h2 className="font-semibold">Payment type breakdown</h2>
-          <p className="text-sm text-slate-500">Active sales from the last 30 days</p>
+          <p className="text-sm text-slate-500">
+            Active sales from the last 30 days
+          </p>
           <div className="grid gap-4 md:grid-cols-[190px_1fr] md:items-center">
-            <div className="h-48"><ResponsiveContainer><PieChart><Pie data={payments} innerRadius={52} outerRadius={74} dataKey="sales_total" nameKey="payment_mode" strokeWidth={0}><Cell fill="#2563eb" /><Cell fill="#8b5cf6" /><Cell fill="#10b981" /></Pie><Tooltip formatter={(value) => inr(Number(value))} /></PieChart></ResponsiveContainer></div>
-            <div className="space-y-2 text-sm">{payments.map((item, index) => <div key={item.payment_mode} className="flex items-center justify-between"><span><span className="mr-2 inline-block h-2.5 w-2.5 rounded-full" style={{ backgroundColor: ["#2563eb", "#8b5cf6", "#10b981"][index % 3] }} />{item.payment_mode}</span><b>{inr(Number(item.sales_total))}</b></div>)}{!payments.length && <p className="text-slate-500">No payment data for this period.</p>}</div>
+            <div className="h-48">
+              <ResponsiveContainer>
+                <PieChart>
+                  <Pie
+                    data={payments}
+                    innerRadius={52}
+                    outerRadius={74}
+                    dataKey="sales_total"
+                    nameKey="payment_mode"
+                    strokeWidth={0}
+                  >
+                    <Cell fill="#2563eb" />
+                    <Cell fill="#8b5cf6" />
+                    <Cell fill="#10b981" />
+                  </Pie>
+                  <Tooltip formatter={(value) => inr(Number(value))} />
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
+            <div className="space-y-2 text-sm">
+              {payments.map((item, index) => (
+                <div
+                  key={item.payment_mode}
+                  className="flex items-center justify-between"
+                >
+                  <span>
+                    <span
+                      className="mr-2 inline-block h-2.5 w-2.5 rounded-full"
+                      style={{
+                        backgroundColor: ["#2563eb", "#8b5cf6", "#10b981"][
+                          index % 3
+                        ],
+                      }}
+                    />
+                    {item.payment_mode}
+                  </span>
+                  <b>{inr(Number(item.sales_total))}</b>
+                </div>
+              ))}
+              {!payments.length && (
+                <p className="text-slate-500">
+                  No payment data for this period.
+                </p>
+              )}
+            </div>
           </div>
         </div>
         <div className="rounded-2xl border border-amber-200 bg-white p-5 shadow-sm dark:border-amber-900 dark:bg-slate-900">
           <h2 className="font-semibold">Sales by payment type</h2>
-          <p className="text-sm text-slate-500">Compare revenue across payment methods</p>
+          <p className="text-sm text-slate-500">
+            Compare revenue across payment methods
+          </p>
           <div className="mt-4 h-48">
-            {payments.length ? <ResponsiveContainer><BarChart data={payments} layout="vertical" margin={{ left: 8, right: 12 }}><CartesianGrid horizontal={false} stroke="#e2e8f0" /><XAxis type="number" axisLine={false} tickLine={false} tickFormatter={(value) => `₹${value}`} /><YAxis type="category" dataKey="payment_mode" axisLine={false} tickLine={false} width={48} /><Tooltip formatter={(value) => inr(Number(value))} /><Bar dataKey="sales_total" fill="#f59e0b" radius={[0, 5, 5, 0]} /></BarChart></ResponsiveContainer> : <div className="grid h-full place-items-center text-sm text-slate-500">No payment data for this period.</div>}
+            {payments.length ? (
+              <ResponsiveContainer>
+                <BarChart
+                  data={payments}
+                  layout="vertical"
+                  margin={{ left: 8, right: 12 }}
+                >
+                  <CartesianGrid horizontal={false} stroke="#e2e8f0" />
+                  <XAxis
+                    type="number"
+                    axisLine={false}
+                    tickLine={false}
+                    tickFormatter={(value) => `₹${value}`}
+                  />
+                  <YAxis
+                    type="category"
+                    dataKey="payment_mode"
+                    axisLine={false}
+                    tickLine={false}
+                    width={48}
+                  />
+                  <Tooltip formatter={(value) => inr(Number(value))} />
+                  <Bar
+                    dataKey="sales_total"
+                    fill="#f59e0b"
+                    radius={[0, 5, 5, 0]}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="grid h-full place-items-center text-sm text-slate-500">
+                No payment data for this period.
+              </div>
+            )}
           </div>
         </div>
       </div>

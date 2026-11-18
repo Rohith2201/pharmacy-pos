@@ -339,9 +339,7 @@ export default function Home() {
 
       <footer className="border-t border-emerald-100 bg-white/70 px-6 py-6 text-sm text-slate-500">
         <div className="mx-auto grid max-w-7xl gap-4 text-center md:grid-cols-3 md:items-center">
-          <p>
-            Serving the Velvadam community with care.{" "}
-          </p>
+          <p>Serving the Velvadam community with care. </p>
           <p>
             Want this for your store? Contact the developer,{" "}
             <a
@@ -351,7 +349,8 @@ export default function Home() {
               className="font-semibold text-emerald-700 underline decoration-emerald-300 underline-offset-4 hover:text-emerald-800"
             >
               Rohith Juluru
-            </a>.
+            </a>
+            .
           </p>
           <p>
             Follow us on{" "}

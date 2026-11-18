@@ -1,14 +1,21 @@
- "use client";
+"use client";
 
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
-import { ChevronDown, ChevronLeft, ChevronRight, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Pencil,
+  Plus,
+  Search,
+  Trash2,
+} from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase";
 import { Product, inr } from "@/components/shared";
 import { BarcodeScanner } from "@/components/barcode-scanner";
 import { ProductLabelScanner } from "@/components/product-label-scanner";
 
-export
-function Products({
+export function Products({
   products,
   storeId,
   allBranches,
@@ -34,7 +41,8 @@ function Products({
   const [editBatch, setEditBatch] = useState("");
   const [editManufacturingDate, setEditManufacturingDate] = useState("");
   const [editExpiryDate, setEditExpiryDate] = useState("");
-  const [editCategory, setEditCategory] = useState<Product["category"]>("Medical");
+  const [editCategory, setEditCategory] =
+    useState<Product["category"]>("Medical");
   const [editGstRate, setEditGstRate] = useState("");
   const [editHsnCode, setEditHsnCode] = useState("");
   const [editPrice, setEditPrice] = useState("");
@@ -52,22 +60,31 @@ function Products({
   const [targetStoreId, setTargetStoreId] = useState(storeId || "");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
-  const handleLabelDetected = useCallback((result: { batch?: string; manufacturingDate?: string; expiryDate?: string }) => {
-    if (result.batch) setBatch(result.batch);
-    if (result.manufacturingDate) setManufacturingDate(result.manufacturingDate);
-    if (result.expiryDate) setExpiryDate(result.expiryDate);
-  }, []);
+  const handleLabelDetected = useCallback(
+    (result: {
+      batch?: string;
+      manufacturingDate?: string;
+      expiryDate?: string;
+    }) => {
+      if (result.batch) setBatch(result.batch);
+      if (result.manufacturingDate)
+        setManufacturingDate(result.manufacturingDate);
+      if (result.expiryDate) setExpiryDate(result.expiryDate);
+    },
+    [],
+  );
   useEffect(() => {
     if (storeId) setTargetStoreId(storeId);
   }, [storeId]);
   const list = products.filter(
     (p) =>
       (p.name.toLowerCase().includes(search.toLowerCase()) ||
-      p.barcode.includes(search) ||
-      p.company?.toLowerCase().includes(search.toLowerCase()) ||
-      p.batch?.toLowerCase().includes(search.toLowerCase())) &&
+        p.barcode.includes(search) ||
+        p.company?.toLowerCase().includes(search.toLowerCase()) ||
+        p.batch?.toLowerCase().includes(search.toLowerCase())) &&
       (!categoryFilter || p.category === categoryFilter) &&
-      (!stockFilter || (stockFilter === "low" ? p.stock <= 10 : p.stock > 10)) &&
+      (!stockFilter ||
+        (stockFilter === "low" ? p.stock <= 10 : p.stock > 10)) &&
       (!allBranches || !branchFilter || p.store_id === branchFilter),
   );
   const pageCount = Math.max(1, Math.ceil(list.length / pageSize));
@@ -122,8 +139,15 @@ function Products({
   }
 
   async function remove(product: Product) {
-    if (!client || !window.confirm(`Remove ${product.name} from this product list?`)) return;
-    const { error } = await client.from("products").update({ active: false }).eq("id", product.id);
+    if (
+      !client ||
+      !window.confirm(`Remove ${product.name} from this product list?`)
+    )
+      return;
+    const { error } = await client
+      .from("products")
+      .update({ active: false })
+      .eq("id", product.id);
     if (error) alert(error.message);
     else onChanged();
   }
@@ -135,19 +159,22 @@ function Products({
       alert("Check the dates and stock value.");
       return;
     }
-    const { error } = await client.from("products").update({
-      name: editName.trim(),
-      barcode: editBarcode.trim(),
-      company: editCompany.trim(),
-      batch: editBatch.trim(),
-      manufacturing_date: editManufacturingDate,
-      expiry_date: editExpiryDate,
-      category: editCategory,
-      gst_rate: Number(editGstRate),
-      hsn_code: editHsnCode.trim(),
-      price: Number(editPrice),
-      stock: Number(editStock),
-    }).eq("id", editing.id);
+    const { error } = await client
+      .from("products")
+      .update({
+        name: editName.trim(),
+        barcode: editBarcode.trim(),
+        company: editCompany.trim(),
+        batch: editBatch.trim(),
+        manufacturing_date: editManufacturingDate,
+        expiry_date: editExpiryDate,
+        category: editCategory,
+        gst_rate: Number(editGstRate),
+        hsn_code: editHsnCode.trim(),
+        price: Number(editPrice),
+        stock: Number(editStock),
+      })
+      .eq("id", editing.id);
     if (error) alert(error.message);
     else {
       setEditing(null);
@@ -173,7 +200,23 @@ function Products({
           onSubmit={add}
           className="grid gap-3 rounded-2xl border bg-white p-5 sm:grid-cols-2 lg:grid-cols-4 dark:border-slate-800 dark:bg-slate-900"
         >
-          {allBranches && <label className="text-sm text-slate-500">Branch<select required value={targetStoreId} onChange={event => setTargetStoreId(event.target.value)} className="mt-1 h-11 w-full rounded-lg border px-3 dark:border-slate-700 dark:bg-slate-800">{branches.map(branch => <option key={branch.id} value={branch.id}>{branch.name}</option>)}</select></label>}
+          {allBranches && (
+            <label className="text-sm text-slate-500">
+              Branch
+              <select
+                required
+                value={targetStoreId}
+                onChange={(event) => setTargetStoreId(event.target.value)}
+                className="mt-1 h-11 w-full rounded-lg border px-3 dark:border-slate-700 dark:bg-slate-800"
+              >
+                {branches.map((branch) => (
+                  <option key={branch.id} value={branch.id}>
+                    {branch.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <input
             required
             placeholder="Product name"
@@ -189,7 +232,13 @@ function Products({
             className="h-11 rounded-lg border px-3 dark:border-slate-700 dark:bg-slate-800"
           />
           <div className="flex gap-2">
-            <input required placeholder="Batch number" value={batch} onChange={(e) => setBatch(e.target.value)} className="h-11 min-w-0 flex-1 rounded-lg border px-3 dark:border-slate-700 dark:bg-slate-800" />
+            <input
+              required
+              placeholder="Batch number"
+              value={batch}
+              onChange={(e) => setBatch(e.target.value)}
+              className="h-11 min-w-0 flex-1 rounded-lg border px-3 dark:border-slate-700 dark:bg-slate-800"
+            />
             <ProductLabelScanner onDetected={handleLabelDetected} />
           </div>
           <label className="text-sm text-slate-500">
@@ -268,37 +317,193 @@ function Products({
         </form>
       )}
       {editing && (
-        <form onSubmit={update} className="grid gap-3 rounded-2xl border border-blue-200 bg-blue-50/50 p-5 sm:grid-cols-2 lg:grid-cols-4 dark:border-blue-900 dark:bg-blue-950/20">
-          <label className="text-sm text-slate-500">Product name<input required value={editName} onChange={(e) => setEditName(e.target.value)} className="mt-1 h-11 w-full rounded-lg border px-3 dark:border-slate-700 dark:bg-slate-800" /></label>
-          <label className="text-sm text-slate-500">Barcode<input required value={editBarcode} onChange={(e) => setEditBarcode(e.target.value)} className="mt-1 h-11 w-full rounded-lg border px-3 dark:border-slate-700 dark:bg-slate-800" /></label>
-          <label className="text-sm text-slate-500">Company<input value={editCompany} onChange={(e) => setEditCompany(e.target.value)} className="mt-1 h-11 w-full rounded-lg border px-3 dark:border-slate-700 dark:bg-slate-800" /></label>
-          <label className="text-sm text-slate-500">Batch<input value={editBatch} onChange={(e) => setEditBatch(e.target.value)} className="mt-1 h-11 w-full rounded-lg border px-3 dark:border-slate-700 dark:bg-slate-800" /></label>
-          <label className="text-sm text-slate-500">Manufacturing date<input required type="date" value={editManufacturingDate} onChange={(e) => setEditManufacturingDate(e.target.value)} className="mt-1 h-11 w-full rounded-lg border px-3 dark:border-slate-700 dark:bg-slate-800" /></label>
-          <label className="text-sm text-slate-500">Expiry date<input required type="date" min={editManufacturingDate} value={editExpiryDate} onChange={(e) => setEditExpiryDate(e.target.value)} className="mt-1 h-11 w-full rounded-lg border px-3 dark:border-slate-700 dark:bg-slate-800" /></label>
-          <select value={editCategory} onChange={(e) => { const value = e.target.value as Product["category"]; setEditCategory(value); setEditGstRate(value === "Medical" ? "5" : "18"); }} className="h-11 rounded-lg border px-3 dark:border-slate-700 dark:bg-slate-800"><option>Medical</option><option>Fancy</option></select>
-          <label className="text-sm text-slate-500">GST %<input required min="0" max="100" step="0.01" type="number" value={editGstRate} onChange={(e) => setEditGstRate(e.target.value)} className="mt-1 h-11 w-full rounded-lg border px-3 dark:border-slate-700 dark:bg-slate-800" /></label>
-          <label className="text-sm text-slate-500">HSN code<input required value={editHsnCode} onChange={(e) => setEditHsnCode(e.target.value)} className="mt-1 h-11 w-full rounded-lg border px-3 dark:border-slate-700 dark:bg-slate-800" /></label>
-          <label className="text-sm text-slate-500">Price<input required min="0" step="0.01" type="number" value={editPrice} onChange={(e) => setEditPrice(e.target.value)} className="mt-1 h-11 w-full rounded-lg border px-3 dark:border-slate-700 dark:bg-slate-800" /></label>
-          <label className="text-sm text-slate-500">Stock<input required min="0" type="number" value={editStock} onChange={(e) => setEditStock(e.target.value)} className="mt-1 h-11 w-full rounded-lg border px-3 dark:border-slate-700 dark:bg-slate-800" /></label>
-          <div className="flex items-end gap-2"><button className="h-11 rounded-lg bg-blue-600 px-4 text-sm font-semibold text-white">Save update</button><button type="button" onClick={() => setEditing(null)} className="h-11 rounded-lg border px-4 text-sm font-semibold dark:border-slate-700">Cancel</button></div>
+        <form
+          onSubmit={update}
+          className="grid gap-3 rounded-2xl border border-blue-200 bg-blue-50/50 p-5 sm:grid-cols-2 lg:grid-cols-4 dark:border-blue-900 dark:bg-blue-950/20"
+        >
+          <label className="text-sm text-slate-500">
+            Product name
+            <input
+              required
+              value={editName}
+              onChange={(e) => setEditName(e.target.value)}
+              className="mt-1 h-11 w-full rounded-lg border px-3 dark:border-slate-700 dark:bg-slate-800"
+            />
+          </label>
+          <label className="text-sm text-slate-500">
+            Barcode
+            <input
+              required
+              value={editBarcode}
+              onChange={(e) => setEditBarcode(e.target.value)}
+              className="mt-1 h-11 w-full rounded-lg border px-3 dark:border-slate-700 dark:bg-slate-800"
+            />
+          </label>
+          <label className="text-sm text-slate-500">
+            Company
+            <input
+              value={editCompany}
+              onChange={(e) => setEditCompany(e.target.value)}
+              className="mt-1 h-11 w-full rounded-lg border px-3 dark:border-slate-700 dark:bg-slate-800"
+            />
+          </label>
+          <label className="text-sm text-slate-500">
+            Batch
+            <input
+              value={editBatch}
+              onChange={(e) => setEditBatch(e.target.value)}
+              className="mt-1 h-11 w-full rounded-lg border px-3 dark:border-slate-700 dark:bg-slate-800"
+            />
+          </label>
+          <label className="text-sm text-slate-500">
+            Manufacturing date
+            <input
+              required
+              type="date"
+              value={editManufacturingDate}
+              onChange={(e) => setEditManufacturingDate(e.target.value)}
+              className="mt-1 h-11 w-full rounded-lg border px-3 dark:border-slate-700 dark:bg-slate-800"
+            />
+          </label>
+          <label className="text-sm text-slate-500">
+            Expiry date
+            <input
+              required
+              type="date"
+              min={editManufacturingDate}
+              value={editExpiryDate}
+              onChange={(e) => setEditExpiryDate(e.target.value)}
+              className="mt-1 h-11 w-full rounded-lg border px-3 dark:border-slate-700 dark:bg-slate-800"
+            />
+          </label>
+          <select
+            value={editCategory}
+            onChange={(e) => {
+              const value = e.target.value as Product["category"];
+              setEditCategory(value);
+              setEditGstRate(value === "Medical" ? "5" : "18");
+            }}
+            className="h-11 rounded-lg border px-3 dark:border-slate-700 dark:bg-slate-800"
+          >
+            <option>Medical</option>
+            <option>Fancy</option>
+          </select>
+          <label className="text-sm text-slate-500">
+            GST %
+            <input
+              required
+              min="0"
+              max="100"
+              step="0.01"
+              type="number"
+              value={editGstRate}
+              onChange={(e) => setEditGstRate(e.target.value)}
+              className="mt-1 h-11 w-full rounded-lg border px-3 dark:border-slate-700 dark:bg-slate-800"
+            />
+          </label>
+          <label className="text-sm text-slate-500">
+            HSN code
+            <input
+              required
+              value={editHsnCode}
+              onChange={(e) => setEditHsnCode(e.target.value)}
+              className="mt-1 h-11 w-full rounded-lg border px-3 dark:border-slate-700 dark:bg-slate-800"
+            />
+          </label>
+          <label className="text-sm text-slate-500">
+            Price
+            <input
+              required
+              min="0"
+              step="0.01"
+              type="number"
+              value={editPrice}
+              onChange={(e) => setEditPrice(e.target.value)}
+              className="mt-1 h-11 w-full rounded-lg border px-3 dark:border-slate-700 dark:bg-slate-800"
+            />
+          </label>
+          <label className="text-sm text-slate-500">
+            Stock
+            <input
+              required
+              min="0"
+              type="number"
+              value={editStock}
+              onChange={(e) => setEditStock(e.target.value)}
+              className="mt-1 h-11 w-full rounded-lg border px-3 dark:border-slate-700 dark:bg-slate-800"
+            />
+          </label>
+          <div className="flex items-end gap-2">
+            <button className="h-11 rounded-lg bg-blue-600 px-4 text-sm font-semibold text-white">
+              Save update
+            </button>
+            <button
+              type="button"
+              onClick={() => setEditing(null)}
+              className="h-11 rounded-lg border px-4 text-sm font-semibold dark:border-slate-700"
+            >
+              Cancel
+            </button>
+          </div>
         </form>
       )}
       <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-white/70 p-2 dark:bg-slate-900/60">
-      <div className="relative min-w-56 flex-1">
-        <Search className="absolute left-3 top-3 text-slate-400" size={17} />
-        <input
-          value={search}
+        <div className="relative min-w-56 flex-1">
+          <Search className="absolute left-3 top-3 text-slate-400" size={17} />
+          <input
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
+            placeholder="Search name or barcode..."
+            className="w-full rounded-xl bg-slate-100 py-2.5 pl-10 dark:bg-slate-800"
+          />
+        </div>
+        <select
+          aria-label="Filter by category"
+          value={categoryFilter}
           onChange={(e) => {
-            setSearch(e.target.value);
+            setCategoryFilter(e.target.value);
             setPage(1);
           }}
-          placeholder="Search name or barcode..."
-          className="w-full rounded-xl bg-slate-100 py-2.5 pl-10 dark:bg-slate-800"
-        />
-      </div>
-      <select aria-label="Filter by category" value={categoryFilter} onChange={e => { setCategoryFilter(e.target.value); setPage(1); }} className="rounded-xl bg-slate-100 px-3 py-2.5 text-sm dark:bg-slate-800"><option value="">All categories</option><option value="Medical">Medical</option><option value="Fancy">Fancy</option></select>
-      <select aria-label="Filter by stock" value={stockFilter} onChange={e => { setStockFilter(e.target.value); setPage(1); }} className="rounded-xl bg-slate-100 px-3 py-2.5 text-sm dark:bg-slate-800"><option value="">All stock</option><option value="low">Low stock (10 or less)</option><option value="available">In stock (more than 10)</option></select>
-      {allBranches && <select aria-label="Filter by branch" value={branchFilter} onChange={e => { setBranchFilter(e.target.value); setPage(1); }} className="rounded-xl bg-slate-100 px-3 py-2.5 text-sm dark:bg-slate-800"><option value="">All branches</option>{branches.map(branch => <option key={branch.id} value={branch.id}>{branch.name}</option>)}</select>}
+          className="rounded-xl bg-slate-100 px-3 py-2.5 text-sm dark:bg-slate-800"
+        >
+          <option value="">All categories</option>
+          <option value="Medical">Medical</option>
+          <option value="Fancy">Fancy</option>
+        </select>
+        <select
+          aria-label="Filter by stock"
+          value={stockFilter}
+          onChange={(e) => {
+            setStockFilter(e.target.value);
+            setPage(1);
+          }}
+          className="rounded-xl bg-slate-100 px-3 py-2.5 text-sm dark:bg-slate-800"
+        >
+          <option value="">All stock</option>
+          <option value="low">Low stock (10 or less)</option>
+          <option value="available">In stock (more than 10)</option>
+        </select>
+        {allBranches && (
+          <select
+            aria-label="Filter by branch"
+            value={branchFilter}
+            onChange={(e) => {
+              setBranchFilter(e.target.value);
+              setPage(1);
+            }}
+            className="rounded-xl bg-slate-100 px-3 py-2.5 text-sm dark:bg-slate-800"
+          >
+            <option value="">All branches</option>
+            {branches.map((branch) => (
+              <option key={branch.id} value={branch.id}>
+                {branch.name}
+              </option>
+            ))}
+          </select>
+        )}
       </div>
       <div className="overflow-auto rounded-2xl border bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <table className="w-full text-left text-sm">
@@ -319,14 +524,18 @@ function Products({
           <tbody>
             {visibleProducts.map((p) => (
               <tr key={p.id} className="border-t dark:border-slate-800">
-                {allBranches && <td className="p-4">{p.store_name || "Unknown branch"}</td>}
+                {allBranches && (
+                  <td className="p-4">{p.store_name || "Unknown branch"}</td>
+                )}
                 <td className="p-4">
                   <b>{p.name}</b>
                   <small className="block text-slate-500">{p.barcode}</small>
                 </td>
                 <td className="p-4">
                   <b>{p.company || "-"}</b>
-                  <small className="block text-slate-500">{p.batch || "-"}</small>
+                  <small className="block text-slate-500">
+                    {p.batch || "-"}
+                  </small>
                 </td>
                 <td className="p-4">{p.manufacturing_date || "-"}</td>
                 <td className="p-4">{p.expiry_date || "-"}</td>
@@ -377,7 +586,8 @@ function Products({
       <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-slate-500">
         <span>
           Showing {list.length ? (currentPage - 1) * pageSize + 1 : 0}-
-          {Math.min(currentPage * pageSize, list.length)} of {list.length} products
+          {Math.min(currentPage * pageSize, list.length)} of {list.length}{" "}
+          products
         </span>
         <div className="flex flex-wrap items-center gap-2">
           <label className="flex items-center gap-2">
@@ -414,7 +624,9 @@ function Products({
           </span>
           <button
             disabled={currentPage === pageCount}
-            onClick={() => setPage((current) => Math.min(pageCount, current + 1))}
+            onClick={() =>
+              setPage((current) => Math.min(pageCount, current + 1))
+            }
             className="rounded-lg border p-2 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700"
             aria-label="Next products page"
           >

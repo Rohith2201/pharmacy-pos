@@ -39,6 +39,7 @@ This guide is for developers who want to run their own copy. You will need to cr
 - React 19 and TypeScript
 - Tailwind CSS 4
 - Supabase Auth, PostgreSQL, and `@supabase/ssr`
+- Vercel Web Analytics via `@vercel/analytics`, mounted in the root layout
 - Recharts for dashboard charts
 - jsPDF for invoice PDFs
 - Tesseract.js and browser camera APIs for product-label OCR and barcode scanning
@@ -305,6 +306,8 @@ npm start        # Serve a production build
 ```
 
 For a Vercel deployment, import the repository, set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and `NEXT_PUBLIC_SITE_URL` in the project's environment settings, and deploy. Set the site URL to the production domain without a trailing path, for example `https://store.example.com`. Apply the migrations to the target Supabase database before using the deployed app. Configure the Supabase Auth site URL and allowed redirect URLs for the deployed domain and local development domain.
+
+Vercel Web Analytics is included through the `@vercel/analytics` dependency and the `<Analytics />` component in `src/app/layout.tsx`. To collect and view page-view data, open the project's **Analytics** section in the Vercel dashboard and enable Web Analytics. If you enable it after a deployment, deploy the app again. See the [Vercel Web Analytics guide](https://vercel.com/docs/analytics/quickstart) for setup details.
 
 The public sitemap at `/sitemap.xml` lists the store home page and sign-in page. `/robots.txt` points crawlers to it, allows those public pages, and disallows authenticated routes and password recovery forms. `/crawlers.txt` is a brief supplemental note; `robots.txt` is the crawler policy understood by search engines.
 

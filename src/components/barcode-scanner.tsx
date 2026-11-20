@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Camera, X } from "lucide-react";
+import { playScanBeep } from "@/lib/sound";
 
 type BarcodeDetectorLike = {
   detect: (source: HTMLVideoElement) => Promise<Array<{ rawValue: string }>>;
@@ -52,6 +53,7 @@ export function BarcodeScanner({
             const result = await detector.detect(videoRef.current);
             const value = result[0]?.rawValue?.trim();
             if (value) {
+              playScanBeep();
               onDetected(value);
               setOpen(false);
               return;

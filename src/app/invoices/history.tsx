@@ -28,9 +28,18 @@ export function History({
     items: (InvoiceItem & { batch?: string })[];
     settings?: {
       address: string;
+      phone_number?: string | null;
       gstin: string | null;
       drug_licence_no: string | null;
       invoice_footer: string;
+      invoice_title?: string | null;
+      terms_and_conditions?: string | null;
+      paper_format?: "a5" | "a4" | "thermal" | null;
+      show_prescription_info?: boolean | null;
+      show_tax_breakup?: boolean | null;
+      show_drug_licence?: boolean | null;
+      show_signatory?: boolean | null;
+      signatory_label?: string | null;
     };
   } | null>(null);
   const list = invoices.filter((i) => {
@@ -60,13 +69,212 @@ export function History({
     items: (InvoiceItem & { batch?: string })[],
     settings?: {
       address: string;
+      phone_number?: string | null;
       gstin: string | null;
       drug_licence_no: string | null;
       invoice_footer: string;
+      invoice_title?: string | null;
+      terms_and_conditions?: string | null;
+      paper_format?: "a5" | "a4" | "thermal" | null;
+      show_prescription_info?: boolean | null;
+      show_tax_breakup?: boolean | null;
+      show_drug_licence?: boolean | null;
+      show_signatory?: boolean | null;
+      signatory_label?: string | null;
     },
   ) {
+    const savedFormat =
+      typeof window !== "undefined"
+        ? (window.localStorage.getItem(
+            `sreerama_paper_format_${invoice.store_id || activeStoreId || ""}`,
+          ) as "a5" | "a4" | "thermal" | null) ||
+          (window.localStorage.getItem(
+            "sreerama_paper_format",
+          ) as "a5" | "a4" | "thermal" | null)
+        : null;
+    const effectiveFormat = settings?.paper_format || savedFormat || "a5";
+    const isThermal = effectiveFormat === "thermal";
+    const isA4 = effectiveFormat === "a4";
+
+    if (isThermal) {
+      // 80mm POS Thermal Receipt Generation
+      const estimatedHeight = Math.max(160, 115 + items.length * 9.5);
+      const pdf = new jsPDF({
+        format: [80, estimatedHeight],
+        orientation: "portrait",
+        unit: "mm",
+      });
+      const left = 5;
+      const right = 75;
+      let y = 8;
+
+      // 1. Brand name (always SREE RAMA MEDICALS)
+      pdf.setFont("helvetica", "bold");
+      pdf.setFontSize(12);
+      pdf.setTextColor(0, 0, 0);
+      pdf.text("SREE RAMA MEDICALS", 40, y, { align: "center" });
+      y += 5;
+
+      // 2. Branch name (distinct from chain brand name)
+      pdf.setFontSize(8);
+      pdf.setFont("helvetica", "bold");
+      pdf.text(
+        invoice.store_name ? `Branch: ${invoice.store_name}` : "Branch: Main Store",
+        40,
+        y,
+        { align: "center" },
+      );
+      y += 4.5;
+
+      // 3. Address & Contact
+      pdf.setFontSize(6.8);
+      pdf.setFont("helvetica", "normal");
+      if (settings?.address) {
+        const addrLines = pdf.splitTextToSize(settings.address, 68);
+        pdf.text(addrLines, 40, y, { align: "center" });
+        y += addrLines.length * 3.3;
+      }
+      if (settings?.phone_number) {
+        pdf.text(`Tel: ${settings.phone_number}`, 40, y, { align: "center" });
+        y += 3.5;
+      }
+
+      // 4. Tax & Licence numbers
+      if (settings?.gstin) {
+        pdf.text(`GSTIN: ${settings.gstin}`, 40, y, { align: "center" });
+        y += 3.5;
+      }
+      if (settings?.show_drug_licence !== false && settings?.drug_licence_no) {
+        pdf.text(`DL: ${settings.drug_licence_no}`, 40, y, { align: "center" });
+        y += 3.5;
+      }
+
+      // 5. Header Title
+      pdf.setFont("helvetica", "bold");
+      pdf.setFontSize(8.5);
+      pdf.text(settings?.invoice_title || "TAX INVOICE", 40, y, { align: "center" });
+      y += 3.8;
+
+      // Divider
+      pdf.setLineDashPattern([1, 1], 0);
+      pdf.line(left, y, right, y);
+      pdf.setLineDashPattern([], 0);
+      y += 4;
+
+      // Metadata
+      pdf.setFont("helvetica", "normal");
+      pdf.setFontSize(6.8);
+      pdf.text(`Invoice: ${invoice.invoice_no}`, left, y);
+      pdf.text(new Date(invoice.created_at).toLocaleDateString("en-IN"), right, y, {
+        align: "right",
+      });
+      y += 3.5;
+
+      pdf.text(`Customer: ${invoice.customer_name || "Walk-in Customer"}`, left, y);
+      pdf.text(`Payment: ${invoice.payment_mode}`, right, y, { align: "right" });
+      y += 3.5;
+
+      if (settings?.show_prescription_info !== false && invoice.prescribed_by) {
+        pdf.text(`Dr: ${invoice.prescribed_by}`, left, y);
+        y += 3.5;
+      }
+      if (settings?.show_prescription_info !== false && invoice.address) {
+        const addrLines = pdf.splitTextToSize(`Address: ${invoice.address}`, 68);
+        pdf.text(addrLines, left, y);
+        y += addrLines.length * 3.2;
+      }
+
+      // Divider
+      pdf.setLineDashPattern([1, 1], 0);
+      pdf.line(left, y, right, y);
+      pdf.setLineDashPattern([], 0);
+      y += 3.5;
+
+      // Table Header
+      pdf.setFont("helvetica", "bold");
+      pdf.setFontSize(6.8);
+      pdf.text("ITEM", left, y);
+      pdf.text("QTY", 42, y);
+      pdf.text("RATE", 53, y);
+      pdf.text("AMOUNT", right, y, { align: "right" });
+      y += 3.2;
+
+      pdf.setLineDashPattern([1, 1], 0);
+      pdf.line(left, y, right, y);
+      pdf.setLineDashPattern([], 0);
+      y += 3.5;
+
+      // Items
+      pdf.setFont("helvetica", "normal");
+      items.forEach((item) => {
+        const nameLines = pdf.splitTextToSize(item.product_name, 36);
+        pdf.text(nameLines, left, y);
+        pdf.text(String(item.quantity), 43, y);
+        pdf.text(inr(Number(item.price)), 53, y);
+        pdf.text(inr(Number(item.line_total)), right, y, { align: "right" });
+        y += Math.max(4, nameLines.length * 3.3);
+      });
+
+      // Divider
+      pdf.setLineDashPattern([1, 1], 0);
+      pdf.line(left, y, right, y);
+      pdf.setLineDashPattern([], 0);
+      y += 3.8;
+
+      // Totals
+      const subtotal = Number(invoice.subtotal ?? invoice.total);
+      const discount = subtotal * (Number(invoice.discount_percent || 0) / 100);
+
+      pdf.setFontSize(7);
+      pdf.text("Subtotal:", left, y);
+      pdf.text(inr(subtotal), right, y, { align: "right" });
+      y += 3.8;
+
+      if (discount > 0) {
+        pdf.text(`Discount (${Number(invoice.discount_percent).toFixed(1)}%):`, left, y);
+        pdf.text(`- ${inr(discount)}`, right, y, { align: "right" });
+        y += 3.8;
+      }
+
+      pdf.setFont("helvetica", "bold");
+      pdf.setFontSize(8.5);
+      pdf.text("NET TOTAL:", left, y);
+      pdf.text(inr(Number(invoice.total)), right, y, { align: "right" });
+      y += 5;
+
+      // Divider
+      pdf.setLineDashPattern([1, 1], 0);
+      pdf.line(left, y, right, y);
+      pdf.setLineDashPattern([], 0);
+      y += 4;
+
+      // Footer
+      pdf.setFont("helvetica", "italic");
+      pdf.setFontSize(6.8);
+      const footerLines = pdf.splitTextToSize(
+        invoice.status === "cancelled"
+          ? "CANCELLED INVOICE"
+          : settings?.invoice_footer || "Thank you for shopping with us! Get well soon.",
+        70,
+      );
+      pdf.text(footerLines, 40, y, { align: "center" });
+      y += footerLines.length * 3.3 + 3;
+
+      if (settings?.show_signatory !== false) {
+        pdf.setFont("helvetica", "normal");
+        pdf.setFontSize(6.5);
+        pdf.text(settings?.signatory_label || "Authorized Signatory", right, y, {
+          align: "right",
+        });
+      }
+
+      pdf.save(`${invoice.invoice_no}.pdf`);
+      return;
+    }
+
+    // A5 / A4 Sheet Layout
     const pdf = new jsPDF({
-      format: "a5",
+      format: isA4 ? "a4" : "a5",
       orientation: "portrait",
       unit: "mm",
     });
@@ -75,30 +283,46 @@ export function History({
     const left = 10;
     const right = pageWidth - 10;
     let y = 12;
+
     pdf.setFillColor(0, 0, 0);
-    pdf.rect(left, y, pageWidth - 20, 22, "F");
+    pdf.rect(left, y, pageWidth - 20, 24, "F");
     pdf.setTextColor(255, 255, 255);
     pdf.setFont("helvetica", "bold");
-    pdf.setFontSize(15);
-    pdf.text("SREE RAMA MEDICALS", 15, y + 8);
-    pdf.setFontSize(7);
+    pdf.setFontSize(13.5);
+
+    // Keep both "SREE RAMA MEDICALS" brand AND the distinct branch name:
+    pdf.text("SREE RAMA MEDICALS", 15, y + 6);
+
+    pdf.setFontSize(8.5);
+    pdf.setFont("helvetica", "bold");
+    pdf.text(
+      invoice.store_name ? `Branch: ${invoice.store_name}` : "Branch: Main Store",
+      15,
+      y + 11.5,
+    );
+
+    pdf.setFontSize(6.8);
     pdf.setFont("helvetica", "normal");
-    pdf.text(settings?.address || "Medical & General Stores", 15, y + 15);
+    pdf.text(settings?.address || "Medical & General Stores", 15, y + 16.5);
+    if (settings?.phone_number) {
+      pdf.text(`Tel: ${settings.phone_number}`, 15, y + 20.5);
+    }
+
     if (settings?.gstin)
-      pdf.text(`GSTIN: ${settings.gstin}`, right - 5, y + 8, {
+      pdf.text(`GSTIN: ${settings.gstin}`, right - 5, y + 7, {
         align: "right",
       });
-    if (settings?.drug_licence_no)
-      pdf.text(`DL: ${settings.drug_licence_no}`, right - 5, y + 14, {
+    if (settings?.show_drug_licence !== false && settings?.drug_licence_no)
+      pdf.text(`DL: ${settings.drug_licence_no}`, right - 5, y + 13, {
         align: "right",
       });
     pdf.setFont("helvetica", "bold");
     pdf.setFontSize(9);
-    pdf.text("TAX INVOICE", right - 5, y + 20, { align: "right" });
+    pdf.text(settings?.invoice_title || "TAX INVOICE", right - 5, y + 19, { align: "right" });
     pdf.setFontSize(10);
     pdf.setFont("helvetica", "normal");
     pdf.setTextColor(0, 0, 0);
-    y += 28;
+    y += 29;
     pdf.setFontSize(8);
     pdf.setFont("helvetica", "bold");
     pdf.text(
@@ -128,58 +352,122 @@ export function History({
     pdf.text(`Payment: ${invoice.payment_mode}`, right, y + 7, {
       align: "right",
     });
-    y = detailsBottom + 8;
-    pdf.line(left, y, right, y);
-    y += 6;
+    y = detailsBottom + 6;
+
+    // Calculate dynamic column layout for A4 vs A5
+    const totalQty = items.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0);
+    const colSNo = left + (isA4 ? 4 : 3);
+    const colProduct = left + (isA4 ? 12 : 9);
+    const productWidth = isA4 ? 70 : 48;
+    const colBatch = isA4 ? 94 : 64;
+    const colQty = isA4 ? 124 : 85;
+    const colRate = isA4 ? 152 : 101;
+    const colGst = isA4 ? 170 : 116;
+    const colAmount = right - (isA4 ? 2 : 1);
+    const totalsLeft = isA4 ? 128 : 83;
+
+    // Table Header Box
+    pdf.setFillColor(243, 244, 246);
+    pdf.rect(left, y, right - left, isA4 ? 8 : 7, "F");
+    pdf.setDrawColor(209, 213, 219);
+    pdf.rect(left, y, right - left, isA4 ? 8 : 7, "S");
+    pdf.setTextColor(30, 41, 59);
     pdf.setFont("helvetica", "bold");
-    pdf.setFontSize(7);
-    pdf.text("PRODUCT / HSN", left, y);
-    pdf.text("BATCH", 65, y);
-    pdf.text("QTY", 84, y);
-    pdf.text("RATE", 94, y);
-    pdf.text("GST", 108, y);
-    pdf.text("AMOUNT", right, y, { align: "right" });
-    y += 9;
-    pdf.setFont("helvetica", "normal");
-    pdf.setFontSize(7);
-    items.forEach((item) => {
+    pdf.setFontSize(isA4 ? 7.5 : 6.8);
+    pdf.text("#", colSNo, y + (isA4 ? 5.2 : 4.6), { align: "center" });
+    pdf.text("PRODUCT / HSN CODE", colProduct, y + (isA4 ? 5.2 : 4.6));
+    pdf.text("BATCH", colBatch, y + (isA4 ? 5.2 : 4.6));
+    pdf.text("QUANTITY", colQty, y + (isA4 ? 5.2 : 4.6), { align: "center" });
+    pdf.text("RATE", colRate, y + (isA4 ? 5.2 : 4.6), { align: "right" });
+    pdf.text("GST", colGst, y + (isA4 ? 5.2 : 4.6), { align: "right" });
+    pdf.text("AMOUNT", colAmount, y + (isA4 ? 5.2 : 4.6), { align: "right" });
+    y += isA4 ? 10 : 9;
+
+    // Table Item Rows
+    items.forEach((item, index) => {
+      pdf.setFont("helvetica", "normal");
+      pdf.setFontSize(isA4 ? 7.5 : 6.8);
+      pdf.setTextColor(51, 65, 85);
+
+      // S.No
+      pdf.text(String(index + 1), colSNo, y + 2, { align: "center" });
+
+      // Product & HSN
       const itemLines = pdf.splitTextToSize(
         `${item.product_name}\nHSN: ${item.hsn_code || "-"}`,
-        52,
+        productWidth,
       );
-      pdf.text(itemLines, left, y);
-      pdf.text(item.batch || "-", 65, y);
-      pdf.text(String(item.quantity), 85, y);
-      pdf.text(inr(Number(item.price)), 94, y);
-      pdf.text(`${Number(item.gst_rate).toFixed(0)}%`, 108, y);
-      pdf.setFontSize(6.5);
-      pdf.text(inr(Number(item.line_total)), right, y, { align: "right" });
-      pdf.setFontSize(7);
-      y += Math.max(9, itemLines.length * 4);
+      pdf.text(itemLines, colProduct, y + 2);
+
+      // Batch
+      pdf.text(item.batch || "-", colBatch, y + 2);
+
+      // Quantity (bold & centered in column)
+      pdf.setFont("helvetica", "bold");
+      pdf.setFontSize(isA4 ? 8 : 7.2);
+      pdf.setTextColor(15, 23, 42);
+      pdf.text(String(item.quantity), colQty, y + 2, { align: "center" });
+      pdf.setFont("helvetica", "normal");
+      pdf.setFontSize(isA4 ? 7.5 : 6.8);
+      pdf.setTextColor(51, 65, 85);
+
+      // Rate
+      pdf.text(inr(Number(item.price)), colRate, y + 2, { align: "right" });
+
+      // GST
+      pdf.text(`${Number(item.gst_rate).toFixed(0)}%`, colGst, y + 2, { align: "right" });
+
+      // Amount
+      pdf.setFont("helvetica", "bold");
+      pdf.text(inr(Number(item.line_total)), colAmount, y + 2, { align: "right" });
+      pdf.setFont("helvetica", "normal");
+
+      const rowHeight = Math.max(isA4 ? 10 : 8.5, itemLines.length * 4.2 + 2);
+      y += rowHeight;
+
+      pdf.setDrawColor(226, 232, 240);
+      pdf.line(left, y, right, y);
+      y += 2;
     });
-    y += 2;
-    pdf.line(83, y, right, y);
-    y += 7;
+
+    // Summary Row with Total Items & Total Quantity
+    y += 1;
+    pdf.setFillColor(248, 250, 252);
+    pdf.rect(left, y, right - left, isA4 ? 7 : 6, "F");
+    pdf.setDrawColor(209, 213, 219);
+    pdf.rect(left, y, right - left, isA4 ? 7 : 6, "S");
     pdf.setFont("helvetica", "bold");
-    pdf.setFontSize(8);
+    pdf.setFontSize(isA4 ? 7.5 : 6.8);
+    pdf.setTextColor(15, 23, 42);
+    pdf.text(
+      `Total: ${items.length} items   |   Total Quantity: ${totalQty} units`,
+      left + 4,
+      y + (isA4 ? 4.8 : 4.2),
+    );
+    y += isA4 ? 11 : 9;
+
+    // Totals Box
+    pdf.setFont("helvetica", "bold");
+    pdf.setFontSize(8.5);
     const subtotal = Number(invoice.subtotal ?? invoice.total);
     const discount = subtotal * (Number(invoice.discount_percent || 0) / 100);
-    pdf.text("Total amount", 83, y);
-    pdf.text(inr(subtotal), right, y, { align: "right" });
+    pdf.text("Subtotal", totalsLeft, y);
+    pdf.text(inr(subtotal), colAmount, y, { align: "right" });
     if (discount > 0) {
       y += 5;
       pdf.text(
         `Discount (${Number(invoice.discount_percent).toFixed(2)}%)`,
-        83,
+        totalsLeft,
         y,
       );
-      pdf.text(`- ${inr(discount)}`, right, y, { align: "right" });
+      pdf.text(`- ${inr(discount)}`, colAmount, y, { align: "right" });
     }
     y += 6;
-    pdf.line(83, y - 1, right, y - 1);
+    pdf.setDrawColor(0, 0, 0);
+    pdf.line(totalsLeft, y - 1, colAmount, y - 1);
     pdf.setFontSize(10);
-    pdf.text("FINAL TOTAL", 83, y + 2);
-    pdf.text(inr(Number(invoice.total)), right, y + 2, { align: "right" });
+    pdf.text("FINAL TOTAL", totalsLeft, y + 2);
+    pdf.text(inr(Number(invoice.total)), colAmount, y + 2, { align: "right" });
     pdf.setFont("helvetica", "normal");
     pdf.setFontSize(7);
     pdf.text(
@@ -215,7 +503,9 @@ export function History({
         .single(),
       client
         .from("store_settings")
-        .select("address,gstin,drug_licence_no,invoice_footer")
+        .select(
+          "address,phone_number,gstin,drug_licence_no,invoice_footer,invoice_title,terms_and_conditions,paper_format,show_prescription_info,show_tax_breakup,show_drug_licence,show_signatory,signatory_label",
+        )
         .eq("store_id", invoice.store_id || activeStoreId || "")
         .maybeSingle(),
     ]);
@@ -407,34 +697,69 @@ export function History({
               {selected.invoice.payment_mode} ·{" "}
               {new Date(selected.invoice.created_at).toLocaleString("en-IN")}
             </p>
-            <table className="mt-5 w-full text-left text-sm">
-              <thead>
-                <tr className="border-b">
-                  <th className="py-2">Item</th>
-                  <th className="py-2">Qty</th>
-                  <th className="py-2">Rate</th>
-                  <th className="py-2 text-right">Amount</th>
-                </tr>
-              </thead>
-              <tbody>
-                {selected.items.map((item, index) => (
-                  <tr
-                    key={`${item.product_name}-${index}`}
-                    className="border-b"
-                  >
-                    <td className="py-3">{item.product_name}</td>
-                    <td className="py-3">{item.quantity}</td>
-                    <td className="py-3">{inr(Number(item.price))}</td>
-                    <td className="py-3 text-right">
-                      {inr(Number(item.line_total))}
+            <div className="mt-5 overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800">
+              <table className="w-full text-left text-sm">
+                <thead className="bg-slate-50 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:bg-slate-800/80">
+                  <tr>
+                    <th className="px-3 py-2.5 text-center">#</th>
+                    <th className="px-3 py-2.5">Item & HSN</th>
+                    <th className="px-3 py-2.5">Batch</th>
+                    <th className="px-3 py-2.5 text-center">Quantity</th>
+                    <th className="px-3 py-2.5 text-right">Rate</th>
+                    <th className="px-3 py-2.5 text-right">Amount</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {selected.items.map((item, index) => (
+                    <tr
+                      key={`${item.product_name}-${index}`}
+                      className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30"
+                    >
+                      <td className="px-3 py-3 text-center text-xs text-slate-400">
+                        {index + 1}
+                      </td>
+                      <td className="px-3 py-3">
+                        <p className="font-semibold text-slate-900 dark:text-white">
+                          {item.product_name}
+                        </p>
+                        {item.hsn_code && (
+                          <p className="text-xs text-slate-400">HSN: {item.hsn_code}</p>
+                        )}
+                      </td>
+                      <td className="px-3 py-3 text-xs text-slate-500">
+                        {item.batch || "—"}
+                      </td>
+                      <td className="px-3 py-3 text-center">
+                        <span className="inline-flex items-center rounded-md bg-blue-50 px-2.5 py-1 text-xs font-bold text-blue-700 dark:bg-blue-950/40 dark:text-blue-300">
+                          {item.quantity} units
+                        </span>
+                      </td>
+                      <td className="px-3 py-3 text-right text-xs">
+                        {inr(Number(item.price))}
+                      </td>
+                      <td className="px-3 py-3 text-right font-semibold">
+                        {inr(Number(item.line_total))}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot className="border-t bg-slate-50 text-xs dark:bg-slate-800/60">
+                  <tr>
+                    <td colSpan={3} className="px-3 py-2.5 font-medium text-slate-500">
+                      Total: {selected.items.length} items
+                    </td>
+                    <td className="px-3 py-2.5 text-center font-bold text-blue-600 dark:text-blue-400">
+                      {selected.items.reduce((s, i) => s + (Number(i.quantity) || 0), 0)} units
+                    </td>
+                    <td className="px-3 py-2.5 text-right font-medium text-slate-500">
+                      Grand Total:
+                    </td>
+                    <td className="px-3 py-2.5 text-right text-base font-bold text-slate-900 dark:text-white">
+                      {inr(Number(selected.invoice.total))}
                     </td>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-            <div className="mt-5 flex items-center justify-between">
-              <b>Total</b>
-              <b className="text-xl">{inr(Number(selected.invoice.total))}</b>
+                </tfoot>
+              </table>
             </div>
             <button
               aria-label="Download invoice"

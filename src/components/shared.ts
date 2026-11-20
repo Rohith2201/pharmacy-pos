@@ -43,6 +43,35 @@ export type InvoiceItem = {
   line_total: number;
 };
 export type Branch = { id: string; name: string };
+export type StoreSettings = {
+  store_id: string;
+  store_name: string;
+  address: string;
+  phone_number?: string | null;
+  contact_email?: string | null;
+  gstin: string | null;
+  drug_licence_no: string | null;
+  invoice_footer: string;
+  max_discount_percent: number;
+  invoice_prefix?: string | null;
+  invoice_title?: string | null;
+  terms_and_conditions?: string | null;
+  paper_format?: "a5" | "a4" | "thermal" | null;
+  show_prescription_info?: boolean | null;
+  show_tax_breakup?: boolean | null;
+  show_drug_licence?: boolean | null;
+  show_signatory?: boolean | null;
+  signatory_label?: string | null;
+};
+export type UserPreferences = {
+  theme: "light" | "dark" | "system";
+  auto_print_invoice: boolean;
+  sound_alerts: boolean;
+  compact_tables: boolean;
+  low_stock_alerts: boolean;
+  default_payment_mode: "Cash" | "UPI" | "Card";
+  default_date_range: "today" | "7d" | "30d" | "90d";
+};
 export type Profile = {
   store_id: string;
   active_store_id: string;

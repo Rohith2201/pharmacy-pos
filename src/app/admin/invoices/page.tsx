@@ -122,14 +122,32 @@ export default function AdminInvoicesPage() {
     >,
     storeDetails: {
       address: string;
+      phone_number?: string | null;
       gstin: string | null;
       drug_licence_no: string | null;
       invoice_footer: string;
+      invoice_title?: string | null;
+      terms_and_conditions?: string | null;
+      paper_format?: string | null;
+      show_drug_licence?: boolean | null;
+      show_signatory?: boolean | null;
+      signatory_label?: string | null;
     },
     filename = `invoices-${fromDate}-to-${toDate}.pdf`,
   ) {
+    const savedFormat =
+      typeof window !== "undefined"
+        ? (window.localStorage.getItem(
+            `sreerama_paper_format_${profile?.active_store_id || ""}`,
+          ) as string | null) ||
+          window.localStorage.getItem("sreerama_paper_format")
+        : null;
+    const effectiveFormat = storeDetails.paper_format || savedFormat || "a5";
+    const isThermal = effectiveFormat === "thermal";
+    const isA4 = effectiveFormat === "a4";
+
     const pdf = new jsPDF({
-      format: "a5",
+      format: isThermal ? [80, 200] : isA4 ? "a4" : "a5",
       orientation: "portrait",
       unit: "mm",
     });
@@ -138,38 +156,45 @@ export default function AdminInvoicesPage() {
     rows.forEach((invoice, invoiceIndex) => {
       if (invoiceIndex > 0) pdf.addPage();
       let y = 12;
-      const left = 10;
-      const right = pageWidth - 10;
+      const left = isThermal ? 5 : 10;
+      const right = pageWidth - (isThermal ? 5 : 10);
       pdf.setDrawColor(0, 0, 0);
       pdf.setTextColor(0, 0, 0);
       pdf.setFillColor(0, 0, 0);
-      pdf.rect(left, y, pageWidth - 20, 22, "F");
+      pdf.rect(left, y, pageWidth - (isThermal ? 10 : 20), isThermal ? 26 : 24, "F");
       pdf.setTextColor(255, 255, 255);
       pdf.setFont("helvetica", "bold");
-      pdf.setFontSize(15);
-      pdf.text("SREE RAMA MEDICALS", left + 5, y + 8);
-      pdf.setFontSize(7);
+      pdf.setFontSize(isThermal ? 11 : 13.5);
+      pdf.text("SREE RAMA MEDICALS", left + 5, y + 6);
+      pdf.setFontSize(isThermal ? 7.5 : 8.5);
+      pdf.setFont("helvetica", "bold");
+      const branchName = profile?.store_name || "Main Branch";
+      pdf.text(`Branch: ${branchName}`, left + 5, y + 11.5);
+      pdf.setFontSize(6.8);
       pdf.setFont("helvetica", "normal");
       const addressLines = pdf.splitTextToSize(
         storeDetails.address || "Medical & General Stores",
-        78,
+        isThermal ? 40 : 78,
       );
-      pdf.text(addressLines.slice(0, 2), left + 5, y + 14);
+      pdf.text(addressLines.slice(0, 2), left + 5, y + 16.5);
+      if (storeDetails.phone_number) {
+        pdf.text(`Tel: ${storeDetails.phone_number}`, left + 5, y + 20.5);
+      }
       if (storeDetails.gstin)
-        pdf.text(`GSTIN: ${storeDetails.gstin}`, right - 5, y + 8, {
+        pdf.text(`GSTIN: ${storeDetails.gstin}`, right - 5, y + 7, {
           align: "right",
         });
       if (storeDetails.drug_licence_no)
-        pdf.text(`DL: ${storeDetails.drug_licence_no}`, right - 5, y + 14, {
+        pdf.text(`DL: ${storeDetails.drug_licence_no}`, right - 5, y + 13, {
           align: "right",
         });
       pdf.setFont("helvetica", "bold");
       pdf.setFontSize(9);
-      pdf.text("TAX INVOICE", right - 5, y + 20, { align: "right" });
+      pdf.text(storeDetails.invoice_title || "TAX INVOICE", right - 5, y + 19, { align: "right" });
       pdf.setFont("helvetica", "normal");
       pdf.setFontSize(9);
       pdf.setTextColor(0, 0, 0);
-      y += 28;
+      y += isThermal ? 31 : 29;
       pdf.setFontSize(8);
       pdf.setFont("helvetica", "bold");
       pdf.text(
@@ -200,48 +225,107 @@ export default function AdminInvoicesPage() {
       pdf.text(`Payment: ${invoice.payment_mode}`, right, y + 6, {
         align: "right",
       });
-      y = detailsBottom + 8;
-      pdf.line(left, y, right, y);
-      y += 6;
+      y = detailsBottom + 6;
+
+      const invoiceItems = itemsByInvoice.get(invoice.id) || [];
+      const totalQty = invoiceItems.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0);
+      const colSNo = left + (isA4 ? 4 : 3);
+      const colProduct = left + (isA4 ? 12 : 9);
+      const productWidth = isA4 ? 70 : 48;
+      const colBatch = isA4 ? 94 : 64;
+      const colQty = isA4 ? 124 : 85;
+      const colRate = isA4 ? 152 : 101;
+      const colGst = isA4 ? 170 : 116;
+      const colAmount = right - (isA4 ? 2 : 1);
+      const totalsLeft = isA4 ? 128 : 83;
+
+      // Table Header Box
+      pdf.setFillColor(243, 244, 246);
+      pdf.rect(left, y, right - left, isA4 ? 8 : 7, "F");
+      pdf.setDrawColor(209, 213, 219);
+      pdf.rect(left, y, right - left, isA4 ? 8 : 7, "S");
+      pdf.setTextColor(30, 41, 59);
       pdf.setFont("helvetica", "bold");
-      pdf.setFontSize(7);
-      pdf.text("PRODUCT / HSN", left, y);
-      pdf.text("BATCH", 65, y);
-      pdf.text("QTY", 84, y);
-      pdf.text("RATE", 94, y);
-      pdf.text("GST", 108, y);
-      pdf.text("AMOUNT", right, y, { align: "right" });
-      y += 4;
-      pdf.line(left, y, right, y);
-      y += 5;
-      pdf.setFont("helvetica", "normal");
-      pdf.setFontSize(7);
-      for (const item of itemsByInvoice.get(invoice.id) || []) {
+      pdf.setFontSize(isA4 ? 7.5 : 6.8);
+      pdf.text("#", colSNo, y + (isA4 ? 5.2 : 4.6), { align: "center" });
+      pdf.text("PRODUCT / HSN CODE", colProduct, y + (isA4 ? 5.2 : 4.6));
+      pdf.text("BATCH", colBatch, y + (isA4 ? 5.2 : 4.6));
+      pdf.text("QUANTITY", colQty, y + (isA4 ? 5.2 : 4.6), { align: "center" });
+      pdf.text("RATE", colRate, y + (isA4 ? 5.2 : 4.6), { align: "right" });
+      pdf.text("GST", colGst, y + (isA4 ? 5.2 : 4.6), { align: "right" });
+      pdf.text("AMOUNT", colAmount, y + (isA4 ? 5.2 : 4.6), { align: "right" });
+      y += isA4 ? 10 : 9;
+
+      for (let i = 0; i < invoiceItems.length; i++) {
+        const item = invoiceItems[i];
+        pdf.setFont("helvetica", "normal");
+        pdf.setFontSize(isA4 ? 7.5 : 6.8);
+        pdf.setTextColor(51, 65, 85);
+
+        // S.No
+        pdf.text(String(i + 1), colSNo, y + 2, { align: "center" });
+
+        // Product & HSN
         const itemLines = pdf.splitTextToSize(
           `${item.product_name}\nHSN: ${item.hsn_code || "-"}`,
-          52,
+          productWidth,
         );
-        pdf.text(itemLines, left, y);
-        pdf.text(item.batch || "-", 65, y);
-        pdf.text(String(item.quantity), 85, y);
-        pdf.text(`Rs.${Number(item.price).toFixed(2)}`, 94, y);
-        pdf.text(`${Number(item.gst_rate).toFixed(0)}%`, 108, y);
-        pdf.setFontSize(6.5);
-        pdf.text(`Rs.${Number(item.line_total).toFixed(2)}`, right, y, {
-          align: "right",
-        });
-        pdf.setFontSize(7);
-        y += Math.max(9, itemLines.length * 4);
+        pdf.text(itemLines, colProduct, y + 2);
+
+        // Batch
+        pdf.text(item.batch || "-", colBatch, y + 2);
+
+        // Quantity (bold & centered)
+        pdf.setFont("helvetica", "bold");
+        pdf.setFontSize(isA4 ? 8 : 7.2);
+        pdf.setTextColor(15, 23, 42);
+        pdf.text(String(item.quantity), colQty, y + 2, { align: "center" });
+        pdf.setFont("helvetica", "normal");
+        pdf.setFontSize(isA4 ? 7.5 : 6.8);
+        pdf.setTextColor(51, 65, 85);
+
+        // Rate
+        pdf.text(`Rs.${Number(item.price).toFixed(2)}`, colRate, y + 2, { align: "right" });
+
+        // GST
+        pdf.text(`${Number(item.gst_rate).toFixed(0)}%`, colGst, y + 2, { align: "right" });
+
+        // Amount
+        pdf.setFont("helvetica", "bold");
+        pdf.text(`Rs.${Number(item.line_total).toFixed(2)}`, colAmount, y + 2, { align: "right" });
+        pdf.setFont("helvetica", "normal");
+
+        const rowHeight = Math.max(isA4 ? 10 : 8.5, itemLines.length * 4.2 + 2);
+        y += rowHeight;
+
+        pdf.setDrawColor(226, 232, 240);
+        pdf.line(left, y, right, y);
+        y += 2;
       }
-      y += 2;
-      pdf.line(83, y, right, y);
-      y += 7;
+
+      // Summary Row with Total Items & Total Quantity
+      y += 1;
+      pdf.setFillColor(248, 250, 252);
+      pdf.rect(left, y, right - left, isA4 ? 7 : 6, "F");
+      pdf.setDrawColor(209, 213, 219);
+      pdf.rect(left, y, right - left, isA4 ? 7 : 6, "S");
       pdf.setFont("helvetica", "bold");
-      pdf.setFontSize(8);
+      pdf.setFontSize(isA4 ? 7.5 : 6.8);
+      pdf.setTextColor(15, 23, 42);
+      pdf.text(
+        `Total: ${invoiceItems.length} items   |   Total Quantity: ${totalQty} units`,
+        left + 4,
+        y + (isA4 ? 4.8 : 4.2),
+      );
+      y += isA4 ? 11 : 9;
+
+      // Totals Box
+      pdf.setFont("helvetica", "bold");
+      pdf.setFontSize(8.5);
       const discountAmount =
         Number(invoice.subtotal) * (Number(invoice.discount_percent) / 100);
-      pdf.text("Total amount", 83, y);
-      pdf.text(`Rs.${Number(invoice.subtotal).toFixed(2)}`, right, y, {
+      pdf.text("Total amount", totalsLeft, y);
+      pdf.text(`Rs.${Number(invoice.subtotal).toFixed(2)}`, colAmount, y, {
         align: "right",
       });
       y += 5;
@@ -249,20 +333,20 @@ export default function AdminInvoicesPage() {
         pdf.setTextColor(45, 45, 45);
         pdf.text(
           `Discount (${Number(invoice.discount_percent).toFixed(2)}%)`,
-          83,
+          totalsLeft,
           y,
         );
-        pdf.text(`- Rs.${discountAmount.toFixed(2)}`, right, y, {
+        pdf.text(`- Rs.${discountAmount.toFixed(2)}`, colAmount, y, {
           align: "right",
         });
         y += 5;
       }
       pdf.setDrawColor(0, 0, 0);
-      pdf.line(83, y - 1, right, y - 1);
+      pdf.line(totalsLeft, y - 1, colAmount, y - 1);
       pdf.setFontSize(10);
       pdf.setTextColor(0, 0, 0);
-      pdf.text("FINAL TOTAL", 83, y + 2);
-      pdf.text(`Rs.${Number(invoice.total).toFixed(2)}`, right, y + 2, {
+      pdf.text("FINAL TOTAL", totalsLeft, y + 2);
+      pdf.text(`Rs.${Number(invoice.total).toFixed(2)}`, colAmount, y + 2, {
         align: "right",
       });
       pdf.setFont("helvetica", "normal");
@@ -335,7 +419,7 @@ export default function AdminInvoicesPage() {
       : { data: [], error: null };
     const { data: storeSettings, error: settingsError } = await client
       .from("store_settings")
-      .select("address,gstin,drug_licence_no,invoice_footer")
+      .select("address,phone_number,gstin,drug_licence_no,invoice_footer,invoice_title,terms_and_conditions,paper_format,show_drug_licence,show_signatory,signatory_label")
       .eq("store_id", profile.active_store_id)
       .maybeSingle();
     setExporting(false);
@@ -440,7 +524,7 @@ export default function AdminInvoicesPage() {
         .eq("invoice_id", invoiceId),
       client
         .from("store_settings")
-        .select("address,gstin,drug_licence_no,invoice_footer")
+        .select("address,phone_number,gstin,drug_licence_no,invoice_footer,invoice_title,terms_and_conditions,paper_format,show_drug_licence,show_signatory,signatory_label")
         .eq("store_id", invoice.store_id)
         .maybeSingle(),
     ]);

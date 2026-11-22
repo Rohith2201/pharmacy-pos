@@ -12,6 +12,7 @@ export type Product = {
   stock: number;
   active: boolean;
   hsn_code: string;
+  schedule_type?: "H1" | "H" | null;
   store_id?: string;
   store_name?: string;
 };

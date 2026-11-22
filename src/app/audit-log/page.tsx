@@ -93,7 +93,7 @@ export default function AuditLogPage() {
           Latest 250 recorded events.
         </p>
       </div>
-      <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-white/70 p-2 dark:bg-slate-900/60">
+      <div className="flex flex-wrap items-center gap-2 rounded-2xl p-2 dark:bg-slate-900/60">
         <div className="relative min-w-52 flex-1">
           <Search size={16} className="absolute left-3 top-3 text-slate-400" />
           <input

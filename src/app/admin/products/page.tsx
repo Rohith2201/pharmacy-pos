@@ -30,6 +30,7 @@ export default function AdminProductsPage() {
   const [editGstRate, setEditGstRate] = useState("");
   const [editHsnCode, setEditHsnCode] = useState("");
   const [editStock, setEditStock] = useState("");
+  const [editScheduleType, setEditScheduleType] = useState<"H1" | "H" | "">("");
   const [addBranch, setAddBranch] = useState("");
   const [showAdd, setShowAdd] = useState(false);
   const [message, setMessage] = useState("");
@@ -57,7 +58,15 @@ export default function AdminProductsPage() {
   }
 
   useEffect(() => {
-    void load();
+    let cancelled = false;
+    void Promise.resolve().then(() => {
+      if (!cancelled) {
+        void load();
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [client, profile?.role]);
 
   const matchingProducts = products.filter(
@@ -77,6 +86,7 @@ export default function AdminProductsPage() {
     setSelectedId(first?.id || "");
     setEditName(first?.name || "");
     setEditPrice(first ? String(first.price) : "");
+    setEditScheduleType(first?.schedule_type || "");
   }
 
   async function remove(product: AdminProduct) {
@@ -154,6 +164,7 @@ export default function AdminProductsPage() {
         manufacturing_date: editManufacturingDate,
         expiry_date: editExpiryDate,
         category: editCategory,
+        schedule_type: editScheduleType || null,
         gst_rate: Number(editGstRate),
         hsn_code: editHsnCode.trim(),
         price: Number(editPrice),
@@ -186,6 +197,7 @@ export default function AdminProductsPage() {
       manufacturing_date: String(form.get("manufacturing_date") || ""),
       expiry_date: String(form.get("expiry_date") || ""),
       category: String(form.get("category") || "Medical"),
+      schedule_type: String(form.get("schedule_type") || "") || null,
       hsn_code: "30049099",
       gst_rate: Number(form.get("category") === "Fancy" ? 18 : 5),
       price: Number(form.get("price") || 0),
@@ -228,7 +240,7 @@ export default function AdminProductsPage() {
             {showAdd ? "Close add product" : "Add product"}
           </button>
         </div>
-        <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-white/70 p-2 dark:bg-slate-900/60">
+        <div className="flex flex-wrap items-center gap-2 rounded-2xl dark:bg-slate-900/60">
           <input
             aria-label="Search products"
             value={search}
@@ -341,6 +353,15 @@ export default function AdminProductsPage() {
               >
                 <option>Medical</option>
                 <option>Fancy</option>
+              </select>
+              <select
+                name="schedule_type"
+                className="rounded-lg border px-3 py-2.5 dark:border-slate-700 dark:bg-slate-800"
+                title="Drug Schedule"
+              >
+                <option value="">None / OTC (Not Scheduled)</option>
+                <option value="H">Schedule H (Rx)</option>
+                <option value="H1">Schedule H1 (Antibiotic)</option>
               </select>
               <input
                 required
@@ -469,6 +490,20 @@ export default function AdminProductsPage() {
                   <option>Medical</option>
                   <option>Fancy</option>
                 </select>
+                {editCategory === "Medical" && (
+                  <select
+                    value={editScheduleType}
+                    onChange={(event) =>
+                      setEditScheduleType(event.target.value as "H1" | "H" | "")
+                    }
+                    className="rounded-lg border px-3 py-2.5 dark:border-slate-700 dark:bg-slate-800"
+                    title="Drug Schedule"
+                  >
+                    <option value="">None / OTC (Not Scheduled)</option>
+                    <option value="H">Schedule H (Rx)</option>
+                    <option value="H1">Schedule H1 (Antibiotic)</option>
+                  </select>
+                )}
                 <input
                   required
                   min="0"
@@ -533,7 +568,19 @@ export default function AdminProductsPage() {
                 >
                   <td className="p-4 font-semibold">{product.store_name}</td>
                   <td className="p-4">
-                    {product.name}
+                    <div className="flex items-center gap-1.5">
+                      <span>{product.name}</span>
+                      {product.schedule_type === "H1" && (
+                        <span className="rounded bg-rose-100 px-1.5 py-0.2 text-[10px] font-bold text-rose-700 dark:bg-rose-950 dark:text-rose-300">
+                          H1
+                        </span>
+                      )}
+                      {product.schedule_type === "H" && (
+                        <span className="rounded bg-blue-100 px-1.5 py-0.2 text-[10px] font-bold text-blue-700 dark:bg-blue-950 dark:text-blue-300">
+                          H
+                        </span>
+                      )}
+                    </div>
                     <small className="block text-slate-500">
                       {product.company || product.barcode}
                     </small>
@@ -558,6 +605,7 @@ export default function AdminProductsPage() {
                         );
                         setEditExpiryDate(product.expiry_date || "");
                         setEditCategory(product.category);
+                        setEditScheduleType(product.schedule_type || "");
                         setEditGstRate(String(product.gst_rate));
                         setEditHsnCode(product.hsn_code);
                         setEditPrice(String(product.price));

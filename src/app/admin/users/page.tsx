@@ -276,7 +276,7 @@ export default function AdminUsersPage() {
             {error}
           </p>
         )}
-        <div className="flex flex-wrap gap-2 rounded-2xl bg-white/70 p-2 dark:bg-slate-900/60">
+        <div className="flex flex-wrap gap-2 rounded-2xl p-2 dark:bg-slate-900/60">
           <input
             aria-label="Search users"
             value={search}

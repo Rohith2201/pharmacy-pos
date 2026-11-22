@@ -23,6 +23,10 @@ import {
   History,
   ClipboardList,
   Users as UsersIcon,
+  FileX2,
+  Stethoscope,
+  ShieldCheck,
+  Truck,
 } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useApp } from "@/components/app-provider";
@@ -32,11 +36,16 @@ const navigation = [
   ["Billing", ShoppingCart, "/billing"],
   ["Products", Package, "/products"],
   ["Expiry tracking", CalendarClock, "/expiry-tracking"],
+  ["Reorder & POs", Truck, "/reorder"],
   ["Product performance", FileBarChart, "/product-performance"],
+  ["Doctor performance", Stethoscope, "/doctor"],
+  ["Analytics", BarChart3, "/analytics"],
   ["Invoice history", FileText, "/invoices"],
   ["Customer history", History, "/customers"],
   ["Stock movements", Package, "/stock-movements"],
   ["Audit log", ClipboardList, "/audit-log"],
+  ["Cancellations", FileX2, "/cancellations"],
+  ["Schedule H / H1 register", ShieldCheck, "/schedule-h"],
   ["Settings", Settings, "/settings"],
 ] as const;
 
@@ -56,13 +65,18 @@ const adminNavigation = [
   ["Branches", Building2, "/admin/branches"],
   ["Products", Package, "/admin/products"],
   ["Expiry tracking", CalendarClock, "/expiry-tracking"],
+  ["Reorder & POs", Truck, "/reorder"],
   ["Product performance", FileBarChart, "/product-performance"],
+  ["Doctor performance", Stethoscope, "/doctor"],
+  ["Analytics", BarChart3, "/analytics"],
   ["Invoices", FileText, "/admin/invoices"],
   ["Customer history", History, "/customers"],
   ["Reports", BarChart3, "/admin/reports"],
   ["Users", Settings, "/admin/users"],
   ["Stock movements", Package, "/stock-movements"],
   ["Audit log", ClipboardList, "/audit-log"],
+  ["Cancellations", FileX2, "/admin/cancellations"],
+  ["Schedule H / H1 register", ShieldCheck, "/schedule-h"],
   ["Settings", Settings, "/admin/settings"],
 ] as const;
 
@@ -88,12 +102,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const shellProfile = mounted ? profile : null;
   const section = pathname.startsWith("/admin/branch/")
     ? "Branch overview"
-    : pathname.startsWith("/admin/")
-      ? adminNavigation.find(([, , href]) => href === pathname)?.[0] ||
-        "Admin dashboard"
-      : (shellProfile?.role === "owner" ? ownerNavigation : navigation).find(
-          ([, , href]) => href === pathname,
-        )?.[0] || "Dashboard";
+    : pathname.startsWith("/doctor") || pathname.startsWith("/doctors")
+      ? "Doctor performance"
+      : pathname.startsWith("/admin/")
+        ? adminNavigation.find(([, , href]) => href === pathname)?.[0] ||
+          "Admin dashboard"
+        : (shellProfile?.role === "owner" ? ownerNavigation : navigation).find(
+            ([, , href]) => href === pathname,
+          )?.[0] || "Dashboard";
 
   useEffect(() => {
     if (loading) return;
@@ -155,10 +171,31 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         "/stock-movements",
       ],
     },
-    { label: "Analytics", routes: ["/product-performance", "/admin/reports"] },
+    {
+      label: "Performance",
+      routes: [
+        "/product-performance",
+        "/doctor",
+        "/doctors",
+        "/doctor-performance",
+        "/admin/doctor-performance",
+      ],
+    },
+    {
+      label: "Analytics",
+      routes: ["/analytics", "/admin/reports", "/reorder"],
+    },
     {
       label: "Records",
-      routes: ["/invoices", "/admin/invoices", "/customers", "/audit-log"],
+      routes: [
+        "/invoices",
+        "/admin/invoices",
+        "/customers",
+        "/audit-log",
+        "/cancellations",
+        "/admin/cancellations",
+        "/schedule-h",
+      ],
     },
     {
       label: "Management",

@@ -161,7 +161,13 @@ export default function AdminInvoicesPage() {
       pdf.setDrawColor(0, 0, 0);
       pdf.setTextColor(0, 0, 0);
       pdf.setFillColor(0, 0, 0);
-      pdf.rect(left, y, pageWidth - (isThermal ? 10 : 20), isThermal ? 26 : 24, "F");
+      pdf.rect(
+        left,
+        y,
+        pageWidth - (isThermal ? 10 : 20),
+        isThermal ? 26 : 24,
+        "F",
+      );
       pdf.setTextColor(255, 255, 255);
       pdf.setFont("helvetica", "bold");
       pdf.setFontSize(isThermal ? 11 : 13.5);
@@ -190,7 +196,9 @@ export default function AdminInvoicesPage() {
         });
       pdf.setFont("helvetica", "bold");
       pdf.setFontSize(9);
-      pdf.text(storeDetails.invoice_title || "TAX INVOICE", right - 5, y + 19, { align: "right" });
+      pdf.text(storeDetails.invoice_title || "TAX INVOICE", right - 5, y + 19, {
+        align: "right",
+      });
       pdf.setFont("helvetica", "normal");
       pdf.setFontSize(9);
       pdf.setTextColor(0, 0, 0);
@@ -228,7 +236,10 @@ export default function AdminInvoicesPage() {
       y = detailsBottom + 6;
 
       const invoiceItems = itemsByInvoice.get(invoice.id) || [];
-      const totalQty = invoiceItems.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0);
+      const totalQty = invoiceItems.reduce(
+        (sum, item) => sum + (Number(item.quantity) || 0),
+        0,
+      );
       const colSNo = left + (isA4 ? 4 : 3);
       const colProduct = left + (isA4 ? 12 : 9);
       const productWidth = isA4 ? 70 : 48;
@@ -285,14 +296,20 @@ export default function AdminInvoicesPage() {
         pdf.setTextColor(51, 65, 85);
 
         // Rate
-        pdf.text(`Rs.${Number(item.price).toFixed(2)}`, colRate, y + 2, { align: "right" });
+        pdf.text(`Rs.${Number(item.price).toFixed(2)}`, colRate, y + 2, {
+          align: "right",
+        });
 
         // GST
-        pdf.text(`${Number(item.gst_rate).toFixed(0)}%`, colGst, y + 2, { align: "right" });
+        pdf.text(`${Number(item.gst_rate).toFixed(0)}%`, colGst, y + 2, {
+          align: "right",
+        });
 
         // Amount
         pdf.setFont("helvetica", "bold");
-        pdf.text(`Rs.${Number(item.line_total).toFixed(2)}`, colAmount, y + 2, { align: "right" });
+        pdf.text(`Rs.${Number(item.line_total).toFixed(2)}`, colAmount, y + 2, {
+          align: "right",
+        });
         pdf.setFont("helvetica", "normal");
 
         const rowHeight = Math.max(isA4 ? 10 : 8.5, itemLines.length * 4.2 + 2);
@@ -419,7 +436,9 @@ export default function AdminInvoicesPage() {
       : { data: [], error: null };
     const { data: storeSettings, error: settingsError } = await client
       .from("store_settings")
-      .select("address,phone_number,gstin,drug_licence_no,invoice_footer,invoice_title,terms_and_conditions,paper_format,show_drug_licence,show_signatory,signatory_label")
+      .select(
+        "address,phone_number,gstin,drug_licence_no,invoice_footer,invoice_title,terms_and_conditions,paper_format,show_drug_licence,show_signatory,signatory_label",
+      )
       .eq("store_id", profile.active_store_id)
       .maybeSingle();
     setExporting(false);
@@ -524,7 +543,9 @@ export default function AdminInvoicesPage() {
         .eq("invoice_id", invoiceId),
       client
         .from("store_settings")
-        .select("address,phone_number,gstin,drug_licence_no,invoice_footer,invoice_title,terms_and_conditions,paper_format,show_drug_licence,show_signatory,signatory_label")
+        .select(
+          "address,phone_number,gstin,drug_licence_no,invoice_footer,invoice_title,terms_and_conditions,paper_format,show_drug_licence,show_signatory,signatory_label",
+        )
         .eq("store_id", invoice.store_id)
         .maybeSingle(),
     ]);
@@ -588,7 +609,7 @@ export default function AdminInvoicesPage() {
             </p>
             <h1 className="mt-1 text-2xl font-bold">Invoice supervision</h1>
           </div>
-          <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-white/70 p-2 dark:bg-slate-900/60">
+          <div className="flex flex-wrap items-center gap-2 rounded-2xl p-2 dark:bg-slate-900/60">
             <input
               aria-label="Search invoices"
               value={search}

@@ -47,6 +47,7 @@ export function Products({
   const [editHsnCode, setEditHsnCode] = useState("");
   const [editPrice, setEditPrice] = useState("");
   const [editStock, setEditStock] = useState("");
+  const [editScheduleType, setEditScheduleType] = useState<"H1" | "H" | "">("");
   const [name, setName] = useState("");
   const [barcode, setBarcode] = useState("");
   const [company, setCompany] = useState("");
@@ -54,6 +55,7 @@ export function Products({
   const [manufacturingDate, setManufacturingDate] = useState("");
   const [expiryDate, setExpiryDate] = useState("");
   const [category, setCategory] = useState<Product["category"]>("Medical");
+  const [scheduleType, setScheduleType] = useState<"H1" | "H" | "">("");
   const [gstRate, setGstRate] = useState("5");
   const [price, setPrice] = useState("");
   const [stock, setStock] = useState("");
@@ -74,7 +76,15 @@ export function Products({
     [],
   );
   useEffect(() => {
-    if (storeId) setTargetStoreId(storeId);
+    let cancelled = false;
+    void Promise.resolve().then(() => {
+      if (!cancelled && storeId) {
+        setTargetStoreId(storeId);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [storeId]);
   const list = products.filter(
     (p) =>
@@ -114,6 +124,7 @@ export function Products({
       manufacturing_date: manufacturingDate,
       expiry_date: expiryDate,
       category,
+      schedule_type: scheduleType || null,
       hsn_code: "30049099",
       gst_rate: Number(gstRate),
       price: Number(price),
@@ -130,6 +141,7 @@ export function Products({
       setManufacturingDate("");
       setExpiryDate("");
       setCategory("Medical");
+      setScheduleType("");
       setGstRate("5");
       setPrice("");
       setStock("");
@@ -169,6 +181,7 @@ export function Products({
         manufacturing_date: editManufacturingDate,
         expiry_date: editExpiryDate,
         category: editCategory,
+        schedule_type: editScheduleType || null,
         gst_rate: Number(editGstRate),
         hsn_code: editHsnCode.trim(),
         price: Number(editPrice),
@@ -274,6 +287,18 @@ export function Products({
             <option value="Medical">Medical</option>
             <option value="Fancy">Fancy</option>
           </select>
+          {category === "Medical" && (
+            <select
+              value={scheduleType}
+              onChange={(e) => setScheduleType(e.target.value as "H1" | "H" | "")}
+              className="h-11 rounded-lg border px-3 text-xs dark:border-slate-700 dark:bg-slate-800"
+              title="Regulatory Drug Schedule"
+            >
+              <option value="">None / OTC (Not Scheduled)</option>
+              <option value="H">Schedule H (Prescription)</option>
+              <option value="H1">Schedule H1 (Monitored Antibiotic)</option>
+            </select>
+          )}
           <input
             required
             min="0"
@@ -388,6 +413,22 @@ export function Products({
             <option>Medical</option>
             <option>Fancy</option>
           </select>
+          {editCategory === "Medical" && (
+            <label className="text-sm text-slate-500">
+              Drug Schedule
+              <select
+                value={editScheduleType}
+                onChange={(e) =>
+                  setEditScheduleType(e.target.value as "H1" | "H" | "")
+                }
+                className="mt-1 h-11 w-full rounded-lg border px-3 text-xs dark:border-slate-700 dark:bg-slate-800"
+              >
+                <option value="">None / OTC (Not Scheduled)</option>
+                <option value="H">Schedule H (Prescription)</option>
+                <option value="H1">Schedule H1 (Monitored Antibiotic)</option>
+              </select>
+            </label>
+          )}
           <label className="text-sm text-slate-500">
             GST %
             <input
@@ -528,7 +569,19 @@ export function Products({
                   <td className="p-4">{p.store_name || "Unknown branch"}</td>
                 )}
                 <td className="p-4">
-                  <b>{p.name}</b>
+                  <div className="flex items-center gap-1.5">
+                    <b>{p.name}</b>
+                    {p.schedule_type === "H1" && (
+                      <span className="rounded bg-rose-100 px-1.5 py-0.2 text-[10px] font-bold text-rose-700 dark:bg-rose-950 dark:text-rose-300">
+                        H1
+                      </span>
+                    )}
+                    {p.schedule_type === "H" && (
+                      <span className="rounded bg-blue-100 px-1.5 py-0.2 text-[10px] font-bold text-blue-700 dark:bg-blue-950 dark:text-blue-300">
+                        H
+                      </span>
+                    )}
+                  </div>
                   <small className="block text-slate-500">{p.barcode}</small>
                 </td>
                 <td className="p-4">
@@ -558,6 +611,7 @@ export function Products({
                       setEditManufacturingDate(p.manufacturing_date || "");
                       setEditExpiryDate(p.expiry_date || "");
                       setEditCategory(p.category);
+                      setEditScheduleType(p.schedule_type || "");
                       setEditGstRate(String(p.gst_rate));
                       setEditHsnCode(p.hsn_code);
                       setEditPrice(String(p.price));

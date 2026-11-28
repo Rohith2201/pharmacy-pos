@@ -360,48 +360,76 @@ export function ReorderPanel({
       format: "a4",
     });
 
-    const pageWidth = doc.internal.pageSize.getWidth();
-    const pageHeight = doc.internal.pageSize.getHeight();
-    const margin = 14;
-    let y = 16;
+    const pageWidth = doc.internal.pageSize.getWidth(); // 210 mm
+    const pageHeight = doc.internal.pageSize.getHeight(); // 297 mm
+    const margin = 12;
+    const printableWidth = pageWidth - margin * 2; // 186 mm
+    let y = 12;
 
-    // Header: Store Details
+    // Header: Store Details Banner
+    doc.setFillColor(15, 23, 42); // slate-900
+    doc.rect(margin, y, printableWidth, 26, "F");
+
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(14);
+    doc.setFontSize(13);
+    doc.setTextColor(255, 255, 255);
     doc.text(
       storeInfo.store_name || "SREE RAMA MEDICAL & FANCY STORES",
-      margin,
-      y,
+      margin + 5,
+      y + 7,
     );
 
-    y += 5;
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(8);
-    const headerLines = [
-      storeInfo.address,
-      [
-        storeInfo.drug_licence_no ? `D.L. No: ${storeInfo.drug_licence_no}` : "",
-        storeInfo.gstin ? `GSTIN: ${storeInfo.gstin}` : "",
-        storeInfo.phone_number ? `Phone: ${storeInfo.phone_number}` : "",
-      ]
-        .filter(Boolean)
-        .join("  |  "),
-    ].filter(Boolean);
+    doc.setFontSize(8.5);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(226, 232, 240);
+    const activeStoreId =
+      profile?.active_store_id || profile?.store_id || (branches[0]?.id ?? "");
+    const branchName =
+      branches.find((b) => b.id === activeStoreId)?.name || "Main Store";
+    doc.text(`Branch: ${branchName}`, margin + 5, y + 12.5);
 
-    for (const line of headerLines) {
-      doc.text(line, margin, y);
-      y += 4;
+    doc.setFontSize(7);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(203, 213, 225);
+    const addressStr = storeInfo.address || "Medical & Fancy General Stores";
+    const addressLines = doc.splitTextToSize(addressStr, 95);
+    doc.text(addressLines[0] || addressStr, margin + 5, y + 17.5);
+    if (storeInfo.phone_number) {
+      doc.text(`Phone: ${storeInfo.phone_number}`, margin + 5, y + 21.5);
     }
 
-    y += 2;
-    doc.setDrawColor(203, 213, 225);
-    doc.line(margin, y, pageWidth - margin, y);
-
-    y += 7;
-    // Document Title & Metadata
+    // Right Header Information
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(12);
-    doc.text("PURCHASE ORDER (P.O.)", margin, y);
+    doc.setFontSize(11);
+    doc.setTextColor(245, 158, 11); // amber-500
+    doc.text("PURCHASE ORDER", pageWidth - margin - 5, y + 7, {
+      align: "right",
+    });
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(7.5);
+    doc.setTextColor(226, 232, 240);
+    if (storeInfo.gstin) {
+      doc.text(`GSTIN: ${storeInfo.gstin}`, pageWidth - margin - 5, y + 13, {
+        align: "right",
+      });
+    }
+    if (storeInfo.drug_licence_no) {
+      doc.text(
+        `D.L. No: ${storeInfo.drug_licence_no}`,
+        pageWidth - margin - 5,
+        y + 18,
+        { align: "right" },
+      );
+    }
+
+    y += 29;
+
+    // Metadata Box
+    doc.setFillColor(248, 250, 252);
+    doc.rect(margin, y, printableWidth, 18, "F");
+    doc.setDrawColor(226, 232, 240);
+    doc.rect(margin, y, printableWidth, 18, "S");
 
     const poDate = new Date().toLocaleDateString("en-IN", {
       day: "2-digit",
@@ -410,145 +438,252 @@ export function ReorderPanel({
     });
     const poNumber = `PO-${new Date().toISOString().slice(0, 10).replace(/-/g, "")}-${Math.floor(100 + Math.random() * 900)}`;
 
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(8.5);
-    doc.text(`P.O. Number: ${poNumber}`, pageWidth - margin - 50, y - 1);
-    doc.text(`Date: ${poDate}`, pageWidth - margin - 50, y + 4);
-
-    y += 6;
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(9);
+    doc.setFontSize(8);
+    doc.setTextColor(51, 65, 85);
+    doc.text("P.O. Number:", margin + 5, y + 6);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(30, 41, 59);
+    doc.text(poNumber, margin + 28, y + 6);
+
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(51, 65, 85);
+    doc.text("P.O. Date:", margin + 5, y + 12);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(30, 41, 59);
+    doc.text(poDate, margin + 28, y + 12);
+
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(51, 65, 85);
+    doc.text("Distributor / Supplier:", margin + 85, y + 6);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(15, 23, 42);
+    const distText =
+      selectedCompany === "ALL"
+        ? "All Distributors / Stockists"
+        : selectedCompany;
+    doc.text(doc.splitTextToSize(distText, 80)[0] || distText, margin + 120, y + 6);
+
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(51, 65, 85);
+    doc.text("Total Order Quantity:", margin + 85, y + 12);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(30, 41, 59);
     doc.text(
-      `To: ${selectedCompany === "ALL" ? "All Distributors / Stockists" : selectedCompany}`,
-      margin,
-      y,
+      `${selectedItems.length} items (${totalOrderUnits} units)`,
+      margin + 120,
+      y + 12,
     );
 
-    y += 7;
+    y += 22;
 
-    // Table Header
-    const cols = [
-      { header: "#", width: 10 },
-      { header: "Medicine / Product Name", width: 80 },
-      { header: "Company", width: 35 },
-      { header: "Stock", width: 16 },
-      { header: "Order Qty", width: 22 },
-      { header: "Approx (₹)", width: 20 },
-    ];
+    // Table Column Layout (Total printableWidth = 186mm)
+    // Cell boundaries:
+    // #: 12-20 (8mm) | Name: 20-88 (68mm) | Comp: 88-122 (34mm)
+    // Stock: 122-138 (16mm) | Qty: 138-156 (18mm) | Rate: 156-174 (18mm) | Amt: 174-198 (24mm)
+    const colSNo = 16; // center in 12-20
+    const colName = 22; // left in 20-88
+    const colComp = 90; // left in 88-122
+    const colStock = 130; // center in 122-138
+    const colQty = 147; // center in 138-156
+    const colRate = 172; // right in 156-174
+    const colAmt = 195; // right in 174-198
+    const headerHeight = 9.5;
 
     function drawTableHeader(curY: number) {
       doc.setFillColor(241, 245, 249);
-      doc.rect(margin, curY, pageWidth - margin * 2, 7, "F");
+      doc.rect(margin, curY, printableWidth, headerHeight, "F");
       doc.setDrawColor(203, 213, 225);
-      doc.rect(margin, curY, pageWidth - margin * 2, 7, "S");
+      doc.rect(margin, curY, printableWidth, headerHeight, "S");
 
       doc.setFont("helvetica", "bold");
-      doc.setFontSize(7.5);
+      doc.setFontSize(6.8);
       doc.setTextColor(30, 41, 59);
 
-      let curX = margin;
-      for (const col of cols) {
-        doc.text(col.header, curX + 2, curY + 4.5);
-        curX += col.width;
-      }
+      // S.No (vertically centered)
+      doc.text("#", colSNo, curY + 5.8, { align: "center" });
+
+      // Medicine / Product Name (2 lines)
+      doc.text("MEDICINE /", colName, curY + 3.9);
+      doc.text("PRODUCT NAME", colName, curY + 7.2);
+
+      // Manufacturer / Company (2 lines)
+      doc.text("MANUFACTURER /", colComp, curY + 3.9);
+      doc.text("COMPANY", colComp, curY + 7.2);
+
+      // Current Stock (2 lines)
+      doc.text("CURRENT", colStock, curY + 3.9, { align: "center" });
+      doc.text("STOCK", colStock, curY + 7.2, { align: "center" });
+
+      // Order Qty (2 lines)
+      doc.text("ORDER", colQty, curY + 3.9, { align: "center" });
+      doc.text("QTY", colQty, curY + 7.2, { align: "center" });
+
+      // Unit Rate (2 lines)
+      doc.text("UNIT RATE", colRate, curY + 3.9, { align: "right" });
+      doc.text("(Rs.)", colRate, curY + 7.2, { align: "right" });
+
+      // Est. Amount (2 lines)
+      doc.text("EST. AMOUNT", colAmt, curY + 3.9, { align: "right" });
+      doc.text("(Rs.)", colAmt, curY + 7.2, { align: "right" });
     }
 
     drawTableHeader(y);
-    y += 7;
-
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(8);
-    doc.setTextColor(51, 65, 85);
+    y += headerHeight;
 
     for (let i = 0; i < selectedItems.length; i++) {
       const item = selectedItems[i];
+      const nameLines = doc.splitTextToSize(item.name, 65);
+      const compLines = doc.splitTextToSize(item.company || "—", 30);
+      const maxTextLines = Math.max(nameLines.length, compLines.length);
+      const rowH = Math.max(7, maxTextLines * 3.4 + 2.5);
 
-      if (y > pageHeight - 25) {
+      if (y + rowH > pageHeight - 35) {
         doc.addPage("a4", "portrait");
         y = 15;
         drawTableHeader(y);
-        y += 7;
-        doc.setFont("helvetica", "normal");
-        doc.setFontSize(8);
-        doc.setTextColor(51, 65, 85);
+        y += headerHeight;
       }
 
-      const rowH = 6;
-      doc.setDrawColor(226, 232, 240);
-      doc.line(margin, y + rowH, pageWidth - margin, y + rowH);
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(7.2);
+      doc.setTextColor(51, 65, 85);
 
-      let curX = margin;
-      // 1. Index
-      doc.text(String(i + 1), curX + 2, y + 4.2);
-      curX += cols[0].width;
+      // 1. #
+      doc.text(String(i + 1), colSNo, y + 4, { align: "center" });
 
-      // 2. Name
-      const nameText =
-        doc.splitTextToSize(item.name, cols[1].width - 4)[0] || item.name;
-      doc.text(nameText, curX + 2, y + 4.2);
-      curX += cols[1].width;
+      // 2. Name (multiline)
+      doc.text(nameLines, colName, y + 4);
 
       // 3. Company
-      const compText =
-        doc.splitTextToSize(item.company || "—", cols[2].width - 4)[0] || "—";
-      doc.text(compText, curX + 2, y + 4.2);
-      curX += cols[2].width;
+      doc.text(compLines, colComp, y + 4);
 
       // 4. Current Stock
-      doc.text(String(item.stock), curX + 2, y + 4.2);
-      curX += cols[3].width;
+      doc.text(String(item.stock), colStock, y + 4, { align: "center" });
 
-      // 5. Order Qty (Bold)
+      // 5. Order Qty (Bold & Centered in column)
       doc.setFont("helvetica", "bold");
-      doc.text(`${item.orderQty} units`, curX + 2, y + 4.2);
+      doc.setTextColor(15, 23, 42);
+      doc.text(`${item.orderQty} units`, colQty, y + 4, {
+        align: "center",
+      });
       doc.setFont("helvetica", "normal");
-      curX += cols[4].width;
+      doc.setTextColor(51, 65, 85);
 
-      // 6. Approx Total
-      doc.text(inr(item.orderQty * item.price), curX + 2, y + 4.2);
+      // 6. Unit Rate (Right-aligned in Rate column)
+      doc.text(
+        Number(item.price).toLocaleString("en-IN", {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        }),
+        colRate,
+        y + 4,
+        { align: "right" },
+      );
+
+      // 7. Approx Total (Right-aligned in Amount column)
+      const lineTotal = item.orderQty * item.price;
+      doc.setFont("helvetica", "bold");
+      doc.text(
+        Number(lineTotal).toLocaleString("en-IN", {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        }),
+        colAmt,
+        y + 4,
+        { align: "right" },
+      );
+      doc.setFont("helvetica", "normal");
 
       y += rowH;
+
+      // Divider line
+      doc.setDrawColor(226, 232, 240);
+      doc.line(margin, y, margin + printableWidth, y);
     }
 
     // Totals Box
-    y += 4;
-    if (y > pageHeight - 30) {
+    y += 3;
+    if (y > pageHeight - 45) {
       doc.addPage("a4", "portrait");
       y = 15;
     }
 
-    doc.setFillColor(248, 250, 252);
-    doc.rect(pageWidth - margin - 75, y, 75, 14, "F");
-    doc.setDrawColor(203, 213, 225);
-    doc.rect(pageWidth - margin - 75, y, 75, 14, "S");
-
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(7.5);
-    doc.text(`Total Items: ${selectedItems.length}`, pageWidth - margin - 71, y + 5);
-    doc.text(`Total Units: ${totalOrderUnits}`, pageWidth - margin - 71, y + 10);
+    doc.setFillColor(254, 243, 199); // amber-100
+    doc.rect(margin, y, printableWidth, 9, "F");
+    doc.setDrawColor(252, 211, 77); // amber-300
+    doc.rect(margin, y, printableWidth, 9, "S");
 
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(8.5);
+    doc.setFontSize(8);
+    doc.setTextColor(146, 64, 14); // amber-900
+
     doc.text(
-      `Est. Value: ${inr(totalEstCost)}`,
-      pageWidth - margin - 35,
-      y + 8,
+      `TOTAL ITEMS: ${selectedItems.length}   |   TOTAL ORDER UNITS: ${totalOrderUnits}`,
+      margin + 5,
+      y + 5.8,
     );
 
-    // Signatures
-    y += 24;
+    const estCostFormatted = Number(totalEstCost).toLocaleString("en-IN", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+    doc.setFontSize(9);
+    doc.text(
+      `ESTIMATED VALUE: Rs. ${estCostFormatted}`,
+      margin + printableWidth - 5,
+      y + 5.8,
+      { align: "right" },
+    );
+
+    y += 14;
+
+    // Delivery Terms & Conditions
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(6.8);
+    doc.setTextColor(100, 116, 139);
+    doc.text(
+      "* Delivery Instructions: Please supply fresh stock with minimum 18-24 months expiry validity.",
+      margin,
+      y,
+    );
+    doc.text(
+      "* Invoicing: Mention Batch Number, Expiry Date, HSN Code, and GST tax breakup on invoice & delivery challan.",
+      margin,
+      y + 3.8,
+    );
+
+    y += 16;
     if (y > pageHeight - 20) {
       doc.addPage("a4", "portrait");
       y = 20;
     }
 
+    // Signatures
     doc.setFont("helvetica", "normal");
     doc.setFontSize(7.5);
-    doc.text("Store Pharmacist Signature", margin + 10, y);
-    doc.text("Authorized Signatory & Stamp", pageWidth - margin - 60, y);
+    doc.setTextColor(51, 65, 85);
+
+    doc.setDrawColor(203, 213, 225);
+    doc.line(margin + 5, y, margin + 55, y);
+    doc.text("Store Pharmacist Signature", margin + 8, y + 4.5);
+
+    doc.line(
+      margin + printableWidth - 55,
+      y,
+      margin + printableWidth - 5,
+      y,
+    );
+    doc.text(
+      "Authorized Signatory & Stamp",
+      margin + printableWidth - 52,
+      y + 4.5,
+    );
 
     const safeName = selectedCompany.replace(/[^a-zA-Z0-9]/g, "_");
-    doc.save(`Purchase_Order_${safeName}_${new Date().toISOString().slice(0, 10)}.pdf`);
+    doc.save(
+      `Purchase_Order_${safeName}_${new Date().toISOString().slice(0, 10)}.pdf`,
+    );
   }
 
   return (

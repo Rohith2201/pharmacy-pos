@@ -91,12 +91,23 @@ export default function AdminDashboardPage() {
 
   const totals = stores.reduce(
     (result, store) => ({
-      sales_total: result.sales_total + Number(store.sales_total),
-      bill_count: result.bill_count + Number(store.bill_count),
-      product_count: result.product_count + Number(store.product_count),
-      low_stock_count: result.low_stock_count + Number(store.low_stock_count),
+      sales_total: result.sales_total + Number(store.sales_total || 0),
+      gross_sales:
+        result.gross_sales +
+        Number(store.gross_sales ?? store.sales_total ?? 0),
+      returns_total: result.returns_total + Number(store.returns_total || 0),
+      bill_count: result.bill_count + Number(store.bill_count || 0),
+      product_count: result.product_count + Number(store.product_count || 0),
+      low_stock_count: result.low_stock_count + Number(store.low_stock_count || 0),
     }),
-    { sales_total: 0, bill_count: 0, product_count: 0, low_stock_count: 0 },
+    {
+      sales_total: 0,
+      gross_sales: 0,
+      returns_total: 0,
+      bill_count: 0,
+      product_count: 0,
+      low_stock_count: 0,
+    },
   );
   const historical = useMemo(
     () =>
@@ -147,9 +158,17 @@ export default function AdminDashboardPage() {
         <div className="rounded-2xl border border-blue-200 bg-gradient-to-br from-blue-50 to-white p-5 dark:border-blue-900 dark:from-blue-950/40 dark:to-slate-900">
           <TrendingUp className="text-blue-600" size={20} />
           <p className="mt-4 text-sm text-blue-700 dark:text-blue-300">
-            Combined sales
+            Combined net sales
           </p>
           <p className="mt-1 text-2xl font-bold">{inr(totals.sales_total)}</p>
+          {totals.returns_total > 0 && (
+            <p className="mt-1 text-[11px] text-slate-500">
+              Gross {inr(totals.gross_sales)} ·{" "}
+              <span className="font-medium text-rose-600 dark:text-rose-400">
+                Returns -{inr(totals.returns_total)}
+              </span>
+            </p>
+          )}
         </div>
         <div className="rounded-2xl border border-violet-200 bg-gradient-to-br from-violet-50 to-white p-5 dark:border-violet-900 dark:from-violet-950/40 dark:to-slate-900">
           <Building2 className="text-violet-600" size={20} />
@@ -381,7 +400,16 @@ export default function AdminDashboardPage() {
               {inr(Number(store.sales_total))}
             </p>
             <p className="mt-1 text-xs text-slate-500">
-              Sales in the last 30 days
+              {store.returns_total && Number(store.returns_total) > 0 ? (
+                <span>
+                  Gross {inr(Number(store.gross_sales || store.sales_total))} ·{" "}
+                  <span className="font-medium text-rose-600 dark:text-rose-400">
+                    -{inr(Number(store.returns_total))}
+                  </span>
+                </span>
+              ) : (
+                "Net sales in the last 30 days"
+              )}
             </p>
           </Link>
         ))}

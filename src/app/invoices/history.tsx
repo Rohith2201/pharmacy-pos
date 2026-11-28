@@ -1,10 +1,11 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Download, Eye, Trash2, X } from "lucide-react";
+import { Download, Eye, RotateCcw, Trash2, X } from "lucide-react";
 import { jsPDF } from "jspdf";
 import { Invoice, InvoiceItem, inr } from "@/components/shared";
 import { createSupabaseBrowserClient } from "@/lib/supabase";
+import { SalesReturnModal } from "@/components/sales-return-modal";
 
 export function History({
   invoices,
@@ -18,6 +19,7 @@ export function History({
   onChanged: () => void;
 }) {
   const client = useMemo(() => createSupabaseBrowserClient(), []);
+  const [returnInvoice, setReturnInvoice] = useState<Invoice | null>(null);
   const [search, setSearch] = useState("");
   const [paymentFilter, setPaymentFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
@@ -651,6 +653,17 @@ export function History({
                     <Download size={16} />
                   </button>
                   {i.status === "active" &&
+                  (!allBranches || i.store_id === activeStoreId) && (
+                    <button
+                      aria-label={`Return items from ${i.invoice_no}`}
+                      title="Sales Return / Credit Note"
+                      onClick={() => setReturnInvoice(i)}
+                      className="rounded-lg p-2 text-rose-600 hover:bg-rose-50"
+                    >
+                      <RotateCcw size={16} />
+                    </button>
+                  )}
+                  {i.status === "active" &&
                   (!allBranches || i.store_id === activeStoreId) ? (
                     <button
                       aria-label={`Delete ${i.invoice_no}`}
@@ -771,6 +784,13 @@ export function History({
             </button>
           </div>
         </div>
+      )}
+      {returnInvoice && (
+        <SalesReturnModal
+          invoice={returnInvoice}
+          onClose={() => setReturnInvoice(null)}
+          onSuccess={onChanged}
+        />
       )}
     </div>
   );

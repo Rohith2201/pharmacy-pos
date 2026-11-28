@@ -27,6 +27,7 @@ import {
   Stethoscope,
   ShieldCheck,
   Truck,
+  RotateCcw,
 } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useApp } from "@/components/app-provider";
@@ -45,6 +46,7 @@ const navigation = [
   ["Stock movements", Package, "/stock-movements"],
   ["Audit log", ClipboardList, "/audit-log"],
   ["Cancellations", FileX2, "/cancellations"],
+  ["Sales returns", RotateCcw, "/returns"],
   ["Schedule H / H1 register", ShieldCheck, "/schedule-h"],
   ["Settings", Settings, "/settings"],
 ] as const;
@@ -55,6 +57,7 @@ const billingNavigation = [
   ["Products", Package, "/products"],
   ["Expiry tracking", CalendarClock, "/expiry-tracking"],
   ["Invoice history", FileText, "/invoices"],
+  ["Sales returns", RotateCcw, "/returns"],
 ] as const;
 
 const ownerNavigation = [...navigation, ["Team", UsersIcon, "/team"]] as const;
@@ -76,6 +79,7 @@ const adminNavigation = [
   ["Stock movements", Package, "/stock-movements"],
   ["Audit log", ClipboardList, "/audit-log"],
   ["Cancellations", FileX2, "/admin/cancellations"],
+  ["Sales returns", RotateCcw, "/returns"],
   ["Schedule H / H1 register", ShieldCheck, "/schedule-h"],
   ["Settings", Settings, "/admin/settings"],
 ] as const;
@@ -87,7 +91,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     profile,
     branches,
     allBranches,
-    refresh,
     switchBranch,
     setAllBranchesView,
     signOut,
@@ -131,15 +134,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, [loading, loggedIn, pathname, profile, router]);
 
   useEffect(() => {
-    setMounted(true);
-    const savedTheme = window.localStorage.getItem("med-more-theme");
-    if (savedTheme === "dark") {
-      setDark(true);
-    } else if (savedTheme === "light") {
-      setDark(false);
-    } else {
-      setDark(window.matchMedia("(prefers-color-scheme: dark)").matches);
-    }
+    void Promise.resolve().then(() => {
+      setMounted(true);
+      const savedTheme = window.localStorage.getItem("med-more-theme");
+      if (savedTheme === "dark") {
+        setDark(true);
+      } else if (savedTheme === "light") {
+        setDark(false);
+      } else {
+        setDark(window.matchMedia("(prefers-color-scheme: dark)").matches);
+      }
+    });
   }, []);
 
   function toggleTheme() {
@@ -168,6 +173,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         "/products",
         "/admin/products",
         "/expiry-tracking",
+        "/reorder",
         "/stock-movements",
       ],
     },
@@ -191,6 +197,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         "/invoices",
         "/admin/invoices",
         "/customers",
+        "/returns",
         "/audit-log",
         "/cancellations",
         "/admin/cancellations",
@@ -220,7 +227,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       )?.label || "";
 
   useEffect(() => {
-    setOpenNavigationGroup(activeNavigationGroup);
+    void Promise.resolve().then(() => {
+      setOpenNavigationGroup(activeNavigationGroup);
+    });
   }, [activeNavigationGroup]);
 
   if (

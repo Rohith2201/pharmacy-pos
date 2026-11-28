@@ -69,7 +69,7 @@ export default function AdminReportsPage() {
             <thead className="bg-violet-50 text-xs uppercase text-violet-800 dark:bg-violet-950/40 dark:text-violet-200">
               <tr>
                 <th className="p-4">Branch</th>
-                <th className="p-4">Sales</th>
+                <th className="p-4">Net sales</th>
                 <th className="p-4">Bills</th>
                 <th className="p-4">Low stock</th>
               </tr>
@@ -82,7 +82,15 @@ export default function AdminReportsPage() {
                 >
                   <td className="p-4 font-semibold">{store.store_name}</td>
                   <td className="p-4 font-semibold text-violet-700 dark:text-violet-300">
-                    {inr(Number(store.sales_total))}
+                    <p>{inr(Number(store.sales_total))}</p>
+                    {store.returns_total && Number(store.returns_total) > 0 ? (
+                      <p className="text-[11px] font-normal text-slate-500">
+                        Gross {inr(Number(store.gross_sales || store.sales_total))} ·{" "}
+                        <span className="font-medium text-rose-600 dark:text-rose-400">
+                          -{inr(Number(store.returns_total))}
+                        </span>
+                      </p>
+                    ) : null}
                   </td>
                   <td className="p-4">{store.bill_count}</td>
                   <td

@@ -82,6 +82,9 @@ export type Profile = {
 };
 export type Summary = {
   sales_total: number;
+  gross_sales?: number;
+  returns_total?: number;
+  returns_count?: number;
   bill_count: number;
   average_bill: number;
 };

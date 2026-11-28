@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Download, Eye, X } from "lucide-react";
+import { useEffect, useState, useCallback } from "react";
+import { Download, Eye, RotateCcw, X } from "lucide-react";
 import { jsPDF } from "jspdf";
 import { useApp } from "@/components/app-provider";
 import { AdminOnly } from "@/app/admin/admin-access";
 import { inr } from "@/components/shared";
+import { SalesReturnModal } from "@/components/sales-return-modal";
 
 export default function AdminInvoicesPage() {
   const { client, profile } = useApp();
@@ -36,6 +37,9 @@ export default function AdminInvoicesPage() {
   const [paymentFilter, setPaymentFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [busyInvoiceId, setBusyInvoiceId] = useState("");
+  const [returnInvoice, setReturnInvoice] = useState<
+    (typeof invoices)[number] | null
+  >(null);
   const [viewingInvoice, setViewingInvoice] = useState<
     (typeof invoices)[number] | null
   >(null);
@@ -48,7 +52,7 @@ export default function AdminInvoicesPage() {
     }>
   >([]);
 
-  useEffect(() => {
+  const loadInvoices = useCallback(() => {
     if (!client || profile?.role !== "admin") return;
     void client
       .from("invoices")
@@ -73,6 +77,10 @@ export default function AdminInvoicesPage() {
         );
       });
   }, [client, profile?.role]);
+
+  useEffect(() => {
+    loadInvoices();
+  }, [loadInvoices]);
 
   const visibleInvoices = invoices.filter((invoice) => {
     const date = invoice.created_at.slice(0, 10);
@@ -749,6 +757,17 @@ export default function AdminInvoicesPage() {
                       >
                         <Download size={16} />
                       </button>
+                      {invoice.status === "active" && (
+                        <button
+                          onClick={() => setReturnInvoice(invoice)}
+                          disabled={busyInvoiceId === invoice.id}
+                          aria-label={`Return items from ${invoice.invoice_no}`}
+                          title="Sales Return / Credit Note"
+                          className="rounded-lg p-2 text-rose-600 hover:bg-rose-50 disabled:opacity-50 dark:hover:bg-rose-950/40"
+                        >
+                          <RotateCcw size={16} />
+                        </button>
+                      )}
                     </div>
                   </td>
                 </tr>
@@ -820,6 +839,13 @@ export default function AdminInvoicesPage() {
               </div>
             </div>
           </div>
+        )}
+        {returnInvoice && (
+          <SalesReturnModal
+            invoice={returnInvoice}
+            onClose={() => setReturnInvoice(null)}
+            onSuccess={loadInvoices}
+          />
         )}
       </div>
     </AdminOnly>

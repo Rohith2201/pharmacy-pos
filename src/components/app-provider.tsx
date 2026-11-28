@@ -187,13 +187,27 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         const summaryRows = (branchSummaries || []) as BranchSummary[];
         const totals = summaryRows.reduce<{
           sales_total: number;
+          gross_sales: number;
+          returns_total: number;
+          returns_count: number;
           bill_count: number;
         }>(
           (sum, branch) => ({
-            sales_total: sum.sales_total + Number(branch.sales_total),
-            bill_count: sum.bill_count + Number(branch.bill_count),
+            sales_total: sum.sales_total + Number(branch.sales_total || 0),
+            gross_sales:
+              sum.gross_sales +
+              Number(branch.gross_sales ?? branch.sales_total ?? 0),
+            returns_total: sum.returns_total + Number(branch.returns_total || 0),
+            returns_count: sum.returns_count + Number(branch.returns_count || 0),
+            bill_count: sum.bill_count + Number(branch.bill_count || 0),
           }),
-          { sales_total: 0, bill_count: 0 },
+          {
+            sales_total: 0,
+            gross_sales: 0,
+            returns_total: 0,
+            returns_count: 0,
+            bill_count: 0,
+          },
         );
         setSummary({
           ...totals,
@@ -218,6 +232,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setSummary(
           nextSummary?.[0] || {
             sales_total: 0,
+            gross_sales: 0,
+            returns_total: 0,
+            returns_count: 0,
             bill_count: 0,
             average_bill: 0,
           },

@@ -1,13 +1,16 @@
+import { ReactNode } from "react";
 import { CircleDollarSign } from "lucide-react";
 
 export function Stat({
   title,
   value,
+  subtitle,
   icon: Icon,
   tone,
 }: {
   title: string;
   value: string;
+  subtitle?: ReactNode;
   icon: typeof CircleDollarSign;
   tone: string;
 }) {
@@ -17,6 +20,11 @@ export function Stat({
         <div>
           <p className="text-sm text-slate-500">{title}</p>
           <p className="mt-2 text-2xl font-bold">{value}</p>
+          {subtitle && (
+            <div className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
+              {subtitle}
+            </div>
+          )}
         </div>
         <div className={`rounded-xl p-3 ${tone}`}>
           <Icon size={20} />

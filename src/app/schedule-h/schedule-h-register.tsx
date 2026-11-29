@@ -67,7 +67,9 @@ export function ScheduleHRegisterPanel({
     gstin: "",
   });
 
-  const [scheduleFilter, setScheduleFilter] = useState<"ALL" | "H1" | "H">("ALL");
+  const [scheduleFilter, setScheduleFilter] = useState<"ALL" | "H1" | "H">(
+    "ALL",
+  );
   const [search, setSearch] = useState("");
   const [branchFilter, setBranchFilter] = useState("");
   const [fromDate, setFromDate] = useState(() => {
@@ -86,7 +88,9 @@ export function ScheduleHRegisterPanel({
     async function run() {
       // 1. Fetch store settings for DL number & address
       const storeIdForInfo =
-        profile!.active_store_id || profile!.store_id || (branches[0]?.id ?? "");
+        profile!.active_store_id ||
+        profile!.store_id ||
+        (branches[0]?.id ?? "");
 
       if (storeIdForInfo) {
         const { data: settings } = await client!
@@ -97,7 +101,8 @@ export function ScheduleHRegisterPanel({
 
         if (settings) {
           setStoreInfo({
-            store_name: settings.store_name || "Sree Rama Medical & Fancy Stores",
+            store_name:
+              settings.store_name || "Sree Rama Medical & Fancy Stores",
             address: settings.address || "",
             drug_licence_no: settings.drug_licence_no || "",
             gstin: settings.gstin || "",
@@ -108,7 +113,8 @@ export function ScheduleHRegisterPanel({
       // 2. Fetch invoices with doctor prescriptions and line items
       let query = client!
         .from("invoices")
-        .select(`
+        .select(
+          `
           id,
           invoice_no,
           customer_name,
@@ -128,7 +134,8 @@ export function ScheduleHRegisterPanel({
             line_total,
             products(batch, expiry_date, category, schedule_type)
           )
-        `)
+        `,
+        )
         .eq("status", "active")
         .not("prescribed_by", "is", null)
         .order("created_at", { ascending: false });
@@ -257,7 +264,8 @@ export function ScheduleHRegisterPanel({
             Access Restricted
           </p>
           <p className="mt-1 text-sm text-slate-500">
-            Schedule H / H1 Regulatory Registers are restricted to store owners and administrators.
+            Schedule H / H1 Regulatory Registers are restricted to store owners
+            and administrators.
           </p>
         </div>
       </div>
@@ -267,7 +275,8 @@ export function ScheduleHRegisterPanel({
   // Filter entries
   const filtered = entries.filter((e) => {
     if (branchFilter && e.store_id !== branchFilter) return false;
-    if (scheduleFilter !== "ALL" && e.schedule_type !== scheduleFilter) return false;
+    if (scheduleFilter !== "ALL" && e.schedule_type !== scheduleFilter)
+      return false;
     if (search) {
       const q = search.trim().toLowerCase();
       const match =
@@ -285,7 +294,9 @@ export function ScheduleHRegisterPanel({
   const totalEntries = filtered.length;
   const h1Count = filtered.filter((e) => e.schedule_type === "H1").length;
   const hCount = filtered.filter((e) => e.schedule_type === "H").length;
-  const distinctDoctors = new Set(filtered.map((e) => e.doctor_name.toLowerCase())).size;
+  const distinctDoctors = new Set(
+    filtered.map((e) => e.doctor_name.toLowerCase()),
+  ).size;
   const totalUnitsDispensed = filtered.reduce((acc, e) => acc + e.quantity, 0);
 
   // --- Export Excel (.xlsx) ---
@@ -312,10 +323,7 @@ export function ScheduleHRegisterPanel({
     const ws = XLSX.utils.json_to_sheet(data);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "Schedule H-H1 Register");
-    XLSX.writeFile(
-      wb,
-      `Schedule_H_H1_Register_${fromDate}_to_${toDate}.xlsx`,
-    );
+    XLSX.writeFile(wb, `Schedule_H_H1_Register_${fromDate}_to_${toDate}.xlsx`);
   }
 
   // --- Export Regulatory PDF (Landscape A4) ---
@@ -334,9 +342,14 @@ export function ScheduleHRegisterPanel({
     // Header
     doc.setFont("helvetica", "bold");
     doc.setFontSize(13);
-    doc.text(storeInfo.store_name || "SREE RAMA MEDICAL & FANCY STORES", pageWidth / 2, y, {
-      align: "center",
-    });
+    doc.text(
+      storeInfo.store_name || "SREE RAMA MEDICAL & FANCY STORES",
+      pageWidth / 2,
+      y,
+      {
+        align: "center",
+      },
+    );
 
     y += 5;
     doc.setFontSize(8);
@@ -441,15 +454,18 @@ export function ScheduleHRegisterPanel({
       curX += cols[2].width;
 
       // 4. Patient
-      const patText = doc.splitTextToSize(
-        `${e.patient_name}${e.patient_address ? ` (${e.patient_address.slice(0, 20)})` : ""}`,
-        cols[3].width - 4,
-      )[0] || e.patient_name;
+      const patText =
+        doc.splitTextToSize(
+          `${e.patient_name}${e.patient_address ? ` (${e.patient_address.slice(0, 20)})` : ""}`,
+          cols[3].width - 4,
+        )[0] || e.patient_name;
       doc.text(patText, curX + 2, y + 4);
       curX += cols[3].width;
 
       // 5. Drug Name
-      const drugText = doc.splitTextToSize(e.medicine_name, cols[4].width - 4)[0] || e.medicine_name;
+      const drugText =
+        doc.splitTextToSize(e.medicine_name, cols[4].width - 4)[0] ||
+        e.medicine_name;
       doc.text(drugText, curX + 2, y + 4);
       curX += cols[4].width;
 
@@ -468,7 +484,9 @@ export function ScheduleHRegisterPanel({
       curX += cols[7].width;
 
       // 9. Doctor
-      const docText = doc.splitTextToSize(e.doctor_name, cols[8].width - 4)[0] || e.doctor_name;
+      const docText =
+        doc.splitTextToSize(e.doctor_name, cols[8].width - 4)[0] ||
+        e.doctor_name;
       doc.text(docText, curX + 2, y + 4);
 
       y += rowH;
@@ -486,7 +504,11 @@ export function ScheduleHRegisterPanel({
     doc.setTextColor(30, 41, 59);
 
     doc.text("Registered Pharmacist Signature", margin + 15, y);
-    doc.text("Competent Authority / Drug Inspector Verification", pageWidth - margin - 75, y);
+    doc.text(
+      "Competent Authority / Drug Inspector Verification",
+      pageWidth - margin - 75,
+      y,
+    );
 
     doc.save(`Schedule_H_H1_Register_${fromDate}_to_${toDate}.pdf`);
   }
@@ -505,7 +527,8 @@ export function ScheduleHRegisterPanel({
                 Schedule H / H1 Regulatory Register
               </h1>
               <p className="text-xs text-slate-500">
-                Official prescription register under Rule 65(9) & Rule 65(4)(4) for Drug Control Inspections.
+                Official prescription register under Rule 65(9) & Rule 65(4)(4)
+                for Drug Control Inspections.
               </p>
             </div>
           </div>
@@ -545,7 +568,10 @@ export function ScheduleHRegisterPanel({
         <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
           <div className="flex items-center gap-3">
             <div className="grid h-10 w-10 place-items-center rounded-xl bg-slate-100 dark:bg-slate-800">
-              <Receipt size={18} className="text-slate-600 dark:text-slate-400" />
+              <Receipt
+                size={18}
+                className="text-slate-600 dark:text-slate-400"
+              />
             </div>
             <div>
               <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
@@ -561,7 +587,10 @@ export function ScheduleHRegisterPanel({
         <div className="rounded-2xl border border-rose-100 bg-rose-50/70 p-5 dark:border-rose-900/40 dark:bg-rose-950/20">
           <div className="flex items-center gap-3">
             <div className="grid h-10 w-10 place-items-center rounded-xl bg-rose-100 dark:bg-rose-900/40">
-              <AlertTriangle size={18} className="text-rose-600 dark:text-rose-400" />
+              <AlertTriangle
+                size={18}
+                className="text-rose-600 dark:text-rose-400"
+              />
             </div>
             <div>
               <p className="text-xs font-medium uppercase tracking-wide text-rose-600 dark:text-rose-400">
@@ -593,7 +622,10 @@ export function ScheduleHRegisterPanel({
         <div className="rounded-2xl border border-violet-100 bg-violet-50/70 p-5 dark:border-violet-900/40 dark:bg-violet-950/20">
           <div className="flex items-center gap-3">
             <div className="grid h-10 w-10 place-items-center rounded-xl bg-violet-100 dark:bg-violet-900/40">
-              <Stethoscope size={18} className="text-violet-600 dark:text-violet-400" />
+              <Stethoscope
+                size={18}
+                className="text-violet-600 dark:text-violet-400"
+              />
             </div>
             <div>
               <p className="text-xs font-medium uppercase tracking-wide text-violet-600 dark:text-violet-400">
@@ -709,7 +741,8 @@ export function ScheduleHRegisterPanel({
               )}
             </p>
             <p className="text-xs text-slate-400">
-              Drug Licence No: {storeInfo.drug_licence_no || "Not configured"} · Showing products manually tagged as Schedule H or H1
+              Drug Licence No: {storeInfo.drug_licence_no || "Not configured"} ·
+              Showing products manually tagged as Schedule H or H1
             </p>
           </div>
         </div>
@@ -721,9 +754,12 @@ export function ScheduleHRegisterPanel({
         ) : filtered.length === 0 ? (
           <div className="flex h-48 flex-col items-center justify-center gap-2 text-sm text-slate-400">
             <ShieldCheck size={36} className="opacity-30 text-amber-500" />
-            <p>No Schedule H / H1 prescription sales recorded for this period.</p>
+            <p>
+              No Schedule H / H1 prescription sales recorded for this period.
+            </p>
             <p className="text-xs text-slate-400">
-              Medicines must be marked as Schedule H or H1 in the Products list to appear in this register.
+              Medicines must be marked as Schedule H or H1 in the Products list
+              to appear in this register.
             </p>
           </div>
         ) : (
@@ -802,7 +838,10 @@ export function ScheduleHRegisterPanel({
                     </td>
                     <td className="px-5 py-3">
                       <span className="flex items-center gap-1 font-medium text-slate-700 dark:text-slate-300">
-                        <Stethoscope size={12} className="text-slate-400 shrink-0" />
+                        <Stethoscope
+                          size={12}
+                          className="text-slate-400 shrink-0"
+                        />
                         {entry.doctor_name}
                       </span>
                     </td>

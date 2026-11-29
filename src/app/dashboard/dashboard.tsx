@@ -90,7 +90,8 @@ export function Dashboard({
             summary.returns_total && Number(summary.returns_total) > 0 ? (
               <span className="flex flex-wrap items-center gap-1.5 text-[11px]">
                 <span>
-                  Gross: {inr(Number(summary.gross_sales || summary.sales_total))}
+                  Gross:{" "}
+                  {inr(Number(summary.gross_sales || summary.sales_total))}
                 </span>
                 <span className="text-slate-300 dark:text-slate-600">·</span>
                 <span className="font-medium text-rose-600 dark:text-rose-400">
@@ -253,10 +254,17 @@ export function Dashboard({
                       {branch.store_name}
                     </td>
                     <td className="py-3 pr-4">
-                      <p className="font-semibold">{inr(Number(branch.sales_total))}</p>
-                      {branch.returns_total && Number(branch.returns_total) > 0 ? (
+                      <p className="font-semibold">
+                        {inr(Number(branch.sales_total))}
+                      </p>
+                      {branch.returns_total &&
+                      Number(branch.returns_total) > 0 ? (
                         <p className="text-[11px] text-slate-400">
-                          Gross {inr(Number(branch.gross_sales || branch.sales_total))} ·{" "}
+                          Gross{" "}
+                          {inr(
+                            Number(branch.gross_sales || branch.sales_total),
+                          )}{" "}
+                          ·{" "}
                           <span className="text-rose-600 dark:text-rose-400">
                             -{inr(Number(branch.returns_total))}
                           </span>

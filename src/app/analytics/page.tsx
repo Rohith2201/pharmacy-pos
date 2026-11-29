@@ -66,7 +66,9 @@ export default function AnalyticsPage() {
     async function run() {
       let query = client!
         .from("invoices")
-        .select("id, invoice_no, total, payment_mode, status, created_at, store_id, stores(name)")
+        .select(
+          "id, invoice_no, total, payment_mode, status, created_at, store_id, stores(name)",
+        )
         .eq("status", "active")
         .order("created_at", { ascending: true });
 
@@ -122,7 +124,10 @@ export default function AnalyticsPage() {
   const avgBill = totalBills > 0 ? Math.round(totalRevenue / totalBills) : 0;
 
   // Daily Sales Trends
-  const dayMap = new Map<string, { date: string; revenue: number; bills: number }>();
+  const dayMap = new Map<
+    string,
+    { date: string; revenue: number; bills: number }
+  >();
   for (const inv of filtered) {
     const day = inv.created_at.slice(0, 10);
     if (!dayMap.has(day)) {
@@ -141,7 +146,10 @@ export default function AnalyticsPage() {
   }));
 
   // Payment Mode Breakdown
-  const paymentMap = new Map<string, { name: string; value: number; count: number }>();
+  const paymentMap = new Map<
+    string,
+    { name: string; value: number; count: number }
+  >();
   for (const inv of filtered) {
     const mode = inv.payment_mode || "Other";
     if (!paymentMap.has(mode)) {
@@ -165,7 +173,9 @@ export default function AnalyticsPage() {
               <BarChart3 size={22} />
             </div>
             <div>
-              <h1 className="text-2xl font-bold tracking-tight">Sales Analytics</h1>
+              <h1 className="text-2xl font-bold tracking-tight">
+                Sales Analytics
+              </h1>
               <p className="text-sm text-slate-500">
                 Revenue trends, payment channel breakdown, and sales velocity.
               </p>
@@ -187,7 +197,10 @@ export default function AnalyticsPage() {
         <div className="rounded-2xl border border-blue-100 bg-blue-50/70 p-5 dark:border-blue-900/40 dark:bg-blue-950/20">
           <div className="flex items-center gap-3">
             <div className="grid h-10 w-10 place-items-center rounded-xl bg-blue-100 dark:bg-blue-900/40">
-              <IndianRupee size={18} className="text-blue-600 dark:text-blue-400" />
+              <IndianRupee
+                size={18}
+                className="text-blue-600 dark:text-blue-400"
+              />
             </div>
             <div>
               <p className="text-xs font-medium uppercase tracking-wide text-blue-600 dark:text-blue-400">
@@ -203,7 +216,10 @@ export default function AnalyticsPage() {
         <div className="rounded-2xl border border-emerald-100 bg-emerald-50/70 p-5 dark:border-emerald-900/40 dark:bg-emerald-950/20">
           <div className="flex items-center gap-3">
             <div className="grid h-10 w-10 place-items-center rounded-xl bg-emerald-100 dark:bg-emerald-900/40">
-              <Receipt size={18} className="text-emerald-600 dark:text-emerald-400" />
+              <Receipt
+                size={18}
+                className="text-emerald-600 dark:text-emerald-400"
+              />
             </div>
             <div>
               <p className="text-xs font-medium uppercase tracking-wide text-emerald-600 dark:text-emerald-400">
@@ -219,7 +235,10 @@ export default function AnalyticsPage() {
         <div className="rounded-2xl border border-purple-100 bg-purple-50/70 p-5 dark:border-purple-900/40 dark:bg-purple-950/20">
           <div className="flex items-center gap-3">
             <div className="grid h-10 w-10 place-items-center rounded-xl bg-purple-100 dark:bg-purple-900/40">
-              <TrendingUp size={18} className="text-purple-600 dark:text-purple-400" />
+              <TrendingUp
+                size={18}
+                className="text-purple-600 dark:text-purple-400"
+              />
             </div>
             <div>
               <p className="text-xs font-medium uppercase tracking-wide text-purple-600 dark:text-purple-400">

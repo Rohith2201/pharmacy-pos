@@ -66,7 +66,9 @@ export function ReorderPanel({
   const [loading, setLoading] = useState(true);
   const [items, setItems] = useState<ReorderItem[]>([]);
   const [selectedCompany, setSelectedCompany] = useState("ALL");
-  const [urgencyFilter, setUrgencyFilter] = useState<"ALL" | "OUT" | "FAST">("ALL");
+  const [urgencyFilter, setUrgencyFilter] = useState<"ALL" | "OUT" | "FAST">(
+    "ALL",
+  );
   const [search, setSearch] = useState("");
   const [branchFilter, setBranchFilter] = useState("");
 
@@ -85,7 +87,9 @@ export function ReorderPanel({
     async function run() {
       // 1. Fetch store settings for DL No, GSTIN, Address
       const activeId =
-        profile!.active_store_id || profile!.store_id || (branches[0]?.id ?? "");
+        profile!.active_store_id ||
+        profile!.store_id ||
+        (branches[0]?.id ?? "");
 
       if (activeId) {
         const { data: settings } = await client!
@@ -96,7 +100,8 @@ export function ReorderPanel({
 
         if (settings) {
           setStoreInfo({
-            store_name: settings.store_name || "Sree Rama Medical & Fancy Stores",
+            store_name:
+              settings.store_name || "Sree Rama Medical & Fancy Stores",
             address: settings.address || "",
             phone_number: settings.phone_number || "",
             drug_licence_no: settings.drug_licence_no || "",
@@ -244,7 +249,8 @@ export function ReorderPanel({
             Access Restricted
           </p>
           <p className="mt-1 text-sm text-slate-500">
-            Purchase Order generation is only available to store owners and administrators.
+            Purchase Order generation is only available to store owners and
+            administrators.
           </p>
         </div>
       </div>
@@ -254,7 +260,8 @@ export function ReorderPanel({
   // Filter items
   const filtered = items.filter((item) => {
     if (branchFilter && item.store_id !== branchFilter) return false;
-    if (selectedCompany !== "ALL" && item.company !== selectedCompany) return false;
+    if (selectedCompany !== "ALL" && item.company !== selectedCompany)
+      return false;
     if (urgencyFilter === "OUT" && item.stock > 0) return false;
     if (urgencyFilter === "FAST" && item.soldLast7Days === 0) return false;
     if (search) {
@@ -285,10 +292,7 @@ export function ReorderPanel({
     (sum, i) => sum + i.orderQty * i.price,
     0,
   );
-  const totalOrderUnits = selectedItems.reduce(
-    (sum, i) => sum + i.orderQty,
-    0,
-  );
+  const totalOrderUnits = selectedItems.reduce((sum, i) => sum + i.orderQty, 0);
 
   // Toggle selection
   function toggleSelect(id: string) {
@@ -300,9 +304,7 @@ export function ReorderPanel({
   function toggleSelectAll(select: boolean) {
     const visibleIds = new Set(filtered.map((i) => i.id));
     setItems((prev) =>
-      prev.map((i) =>
-        visibleIds.has(i.id) ? { ...i, selected: select } : i,
-      ),
+      prev.map((i) => (visibleIds.has(i.id) ? { ...i, selected: select } : i)),
     );
   }
 
@@ -462,7 +464,11 @@ export function ReorderPanel({
       selectedCompany === "ALL"
         ? "All Distributors / Stockists"
         : selectedCompany;
-    doc.text(doc.splitTextToSize(distText, 80)[0] || distText, margin + 120, y + 6);
+    doc.text(
+      doc.splitTextToSize(distText, 80)[0] || distText,
+      margin + 120,
+      y + 6,
+    );
 
     doc.setFont("helvetica", "bold");
     doc.setTextColor(51, 65, 85);
@@ -668,12 +674,7 @@ export function ReorderPanel({
     doc.line(margin + 5, y, margin + 55, y);
     doc.text("Store Pharmacist Signature", margin + 8, y + 4.5);
 
-    doc.line(
-      margin + printableWidth - 55,
-      y,
-      margin + printableWidth - 5,
-      y,
-    );
+    doc.line(margin + printableWidth - 55, y, margin + printableWidth - 5, y);
     doc.text(
       "Authorized Signatory & Stamp",
       margin + printableWidth - 52,
@@ -700,7 +701,8 @@ export function ReorderPanel({
                 Low-Stock Reorder & Purchase Orders
               </h1>
               <p className="text-xs text-slate-500">
-                Identify depleted stock, review 7-day sales velocity, and generate distributor purchase orders.
+                Identify depleted stock, review 7-day sales velocity, and
+                generate distributor purchase orders.
               </p>
             </div>
           </div>
@@ -740,7 +742,10 @@ export function ReorderPanel({
         <div className="rounded-2xl border border-amber-100 bg-amber-50/70 p-5 dark:border-amber-900/40 dark:bg-amber-950/20">
           <div className="flex items-center gap-3">
             <div className="grid h-10 w-10 place-items-center rounded-xl bg-amber-100 dark:bg-amber-900/40">
-              <Package size={18} className="text-amber-600 dark:text-amber-400" />
+              <Package
+                size={18}
+                className="text-amber-600 dark:text-amber-400"
+              />
             </div>
             <div>
               <p className="text-xs font-medium uppercase tracking-wide text-amber-600 dark:text-amber-400">
@@ -756,7 +761,10 @@ export function ReorderPanel({
         <div className="rounded-2xl border border-rose-100 bg-rose-50/70 p-5 dark:border-rose-900/40 dark:bg-rose-950/20">
           <div className="flex items-center gap-3">
             <div className="grid h-10 w-10 place-items-center rounded-xl bg-rose-100 dark:bg-rose-900/40">
-              <AlertOctagon size={18} className="text-rose-600 dark:text-rose-400" />
+              <AlertOctagon
+                size={18}
+                className="text-rose-600 dark:text-rose-400"
+              />
             </div>
             <div>
               <p className="text-xs font-medium uppercase tracking-wide text-rose-600 dark:text-rose-400">
@@ -772,7 +780,10 @@ export function ReorderPanel({
         <div className="rounded-2xl border border-emerald-100 bg-emerald-50/70 p-5 dark:border-emerald-900/40 dark:bg-emerald-950/20">
           <div className="flex items-center gap-3">
             <div className="grid h-10 w-10 place-items-center rounded-xl bg-emerald-100 dark:bg-emerald-900/40">
-              <IndianRupee size={18} className="text-emerald-600 dark:text-emerald-400" />
+              <IndianRupee
+                size={18}
+                className="text-emerald-600 dark:text-emerald-400"
+              />
             </div>
             <div>
               <p className="text-xs font-medium uppercase tracking-wide text-emerald-600 dark:text-emerald-400">
@@ -788,7 +799,10 @@ export function ReorderPanel({
         <div className="rounded-2xl border border-blue-100 bg-blue-50/70 p-5 dark:border-blue-900/40 dark:bg-blue-950/20">
           <div className="flex items-center gap-3">
             <div className="grid h-10 w-10 place-items-center rounded-xl bg-blue-100 dark:bg-blue-900/40">
-              <Building2 size={18} className="text-blue-600 dark:text-blue-400" />
+              <Building2
+                size={18}
+                className="text-blue-600 dark:text-blue-400"
+              />
             </div>
             <div>
               <p className="text-xs font-medium uppercase tracking-wide text-blue-600 dark:text-blue-400">
@@ -914,12 +928,14 @@ export function ReorderPanel({
               Reorder Items List
               {!loading && (
                 <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-normal text-slate-500 dark:bg-slate-800">
-                  {selectedItems.length} of {filtered.length} selected ({totalOrderUnits} units)
+                  {selectedItems.length} of {filtered.length} selected (
+                  {totalOrderUnits} units)
                 </span>
               )}
             </p>
             <p className="text-xs text-slate-400">
-              Adjust order quantities directly before generating the Purchase Order.
+              Adjust order quantities directly before generating the Purchase
+              Order.
             </p>
           </div>
         </div>
@@ -944,7 +960,9 @@ export function ReorderPanel({
                   <th className="w-10 px-4 py-3 text-center">
                     <button
                       onClick={() =>
-                        toggleSelectAll(selectedItems.length !== filtered.length)
+                        toggleSelectAll(
+                          selectedItems.length !== filtered.length,
+                        )
                       }
                       title="Toggle All"
                       className="text-slate-400 hover:text-blue-600"
@@ -1042,7 +1060,10 @@ export function ReorderPanel({
                       <div className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800">
                         <button
                           onClick={() =>
-                            updateOrderQty(item.id, Math.max(1, item.orderQty - 5))
+                            updateOrderQty(
+                              item.id,
+                              Math.max(1, item.orderQty - 5),
+                            )
                           }
                           className="px-2 py-1 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
                           title="-5 units"
@@ -1059,7 +1080,9 @@ export function ReorderPanel({
                           className="w-14 bg-transparent text-center font-bold text-slate-800 focus:outline-none dark:text-slate-100"
                         />
                         <button
-                          onClick={() => updateOrderQty(item.id, item.orderQty + 5)}
+                          onClick={() =>
+                            updateOrderQty(item.id, item.orderQty + 5)
+                          }
                           className="px-2 py-1 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
                           title="+5 units"
                         >

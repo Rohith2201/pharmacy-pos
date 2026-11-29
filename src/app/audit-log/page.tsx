@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Search } from "lucide-react";
 import { useApp } from "@/components/app-provider";
 import { AdminOnly } from "@/app/admin/admin-access";
+import { useRecordsPagination } from "@/components/records-pagination";
 
 type AuditRow = {
   id: string;
@@ -45,8 +46,7 @@ export default function AuditLogPage() {
         .select(
           "id,store_id,actor_user_id,action,entity_type,entity_id,metadata,created_at",
         )
-        .order("created_at", { ascending: false })
-        .limit(250),
+        .order("created_at", { ascending: false }),
     ]).then(([branchResult, auditResult]) => {
       if (branchResult.error || auditResult.error) {
         setError(
@@ -60,21 +60,15 @@ export default function AuditLogPage() {
     });
   }, [client, profile, ownerBranches]);
 
-  if (!profile || (profile.role !== "owner" && profile.role !== "admin"))
-    return (
-      <p className="rounded-2xl border bg-white p-6 text-sm text-slate-500">
-        Owner or admin access required to view the audit log.
-      </p>
-    );
   const branchName = new Map(
     branchOptions.map((branch) => [branch.id, branch.name]),
   );
   const shown = rows.filter((row) => {
     const date = row.created_at.slice(0, 10);
     return (
-      (profile.role !== "owner" ||
+      (profile?.role !== "owner" ||
         allBranches ||
-        row.store_id === (profile.active_store_id || profile.store_id)) &&
+        row.store_id === (profile?.active_store_id || profile?.store_id)) &&
       (!branchId || row.store_id === branchId) &&
       (!actionFilter || row.action === actionFilter) &&
       `${row.action} ${row.entity_type} ${row.entity_id || ""} ${JSON.stringify(row.metadata || {})}`
@@ -84,13 +78,20 @@ export default function AuditLogPage() {
       (!toDate || date <= toDate)
     );
   });
+  const { pageItems: pagedRows, pagination } = useRecordsPagination(shown);
+  if (!profile || (profile.role !== "owner" && profile.role !== "admin"))
+    return (
+      <p className="rounded-2xl border bg-white p-6 text-sm text-slate-500">
+        Owner or admin access required to view the audit log.
+      </p>
+    );
   const content = (
     <div className="space-y-5">
       <div>
         <p className="text-sm text-slate-500">Security and activity history</p>
         <h1 className="mt-1 text-2xl font-bold">Audit log</h1>
         <p className="mt-1 text-sm text-slate-500">
-          Latest 250 recorded events.
+          Recorded activity, newest first.
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-2 rounded-2xl p-2 dark:bg-slate-900/60">
@@ -168,7 +169,7 @@ export default function AuditLogPage() {
             </tr>
           </thead>
           <tbody>
-            {shown.map((row) => (
+            {pagedRows.map((row) => (
               <tr
                 key={row.id}
                 className="border-t align-top dark:border-slate-800"
@@ -217,6 +218,7 @@ export default function AuditLogPage() {
           </tbody>
         </table>
       </div>
+      {pagination}
     </div>
   );
   return profile.role === "admin" ? <AdminOnly>{content}</AdminOnly> : content;

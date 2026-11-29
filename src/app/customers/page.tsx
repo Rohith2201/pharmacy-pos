@@ -4,6 +4,7 @@ import { FormEvent, useState } from "react";
 import { Search } from "lucide-react";
 import { useApp } from "@/components/app-provider";
 import { inr } from "@/components/shared";
+import { useRecordsPagination } from "@/components/records-pagination";
 
 type Invoice = {
   id: string;
@@ -31,6 +32,7 @@ export default function CustomerHistoryPage() {
   const [searched, setSearched] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const { pageItems: pagedInvoices, pagination } = useRecordsPagination(invoices);
 
   async function search(event: FormEvent) {
     event.preventDefault();
@@ -45,8 +47,7 @@ export default function CustomerHistoryPage() {
       .select(
         "id,invoice_no,customer_name,customer_phone,total,status,payment_mode,created_at,store_id,stores(name)",
       )
-      .order("created_at", { ascending: false })
-      .limit(100);
+      .order("created_at", { ascending: false });
     const scopedQuery =
       profile?.role === "owner"
         ? allBranches
@@ -141,7 +142,7 @@ export default function CustomerHistoryPage() {
         </p>
       )}
       <div className="space-y-3">
-        {invoices.map((invoice) => (
+        {pagedInvoices.map((invoice) => (
           <article
             key={invoice.id}
             className="rounded-2xl border bg-white p-5 dark:border-slate-800 dark:bg-slate-900"
@@ -183,12 +184,8 @@ export default function CustomerHistoryPage() {
             </ul>
           </article>
         ))}
+        {searched && !loading && invoices.length > 0 && pagination}
       </div>
-      {invoices.length === 100 && (
-        <p className="text-xs text-slate-500">
-          Showing the latest 100 matching invoices.
-        </p>
-      )}
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { FormEvent, useCallback, useEffect, useState } from "react";
 import { useApp } from "@/components/app-provider";
 import { AdminOnly } from "@/app/admin/admin-access";
 import { SearchableSelect } from "@/components/searchable-select";
+import { useRecordsPagination } from "@/components/records-pagination";
 import { Search, X } from "lucide-react";
 
 type Product = {
@@ -128,12 +129,6 @@ export default function StockMovementsPage() {
     await load();
   }
 
-  if (!profile || (profile.role !== "owner" && profile.role !== "admin"))
-    return (
-      <p className="rounded-2xl border bg-white p-6 text-sm text-slate-500">
-        Owner or admin access required to view stock movements.
-      </p>
-    );
   const filteredRows = rows.filter((row) => {
     const date = row.created_at.slice(0, 10);
     return (
@@ -148,6 +143,13 @@ export default function StockMovementsPage() {
       (!toDate || date <= toDate)
     );
   });
+  const { pageItems: pagedRows, pagination } = useRecordsPagination(filteredRows);
+  if (!profile || (profile.role !== "owner" && profile.role !== "admin"))
+    return (
+      <p className="rounded-2xl border bg-white p-6 text-sm text-slate-500">
+        Owner or admin access required to view stock movements.
+      </p>
+    );
   const content = (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -299,7 +301,7 @@ export default function StockMovementsPage() {
             </tr>
           </thead>
           <tbody>
-            {filteredRows.map((row) => (
+            {pagedRows.map((row) => (
               <tr key={row.id} className="border-t dark:border-slate-800">
                 <td className="whitespace-nowrap p-4">
                   {new Date(row.created_at).toLocaleString("en-IN")}
@@ -333,6 +335,7 @@ export default function StockMovementsPage() {
           </tbody>
         </table>
       </div>
+      {filteredRows.length > 0 && pagination}
     </div>
   );
   return profile.role === "admin" ? <AdminOnly>{content}</AdminOnly> : content;

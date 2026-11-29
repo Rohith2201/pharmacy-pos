@@ -20,6 +20,7 @@ import { Branch, inr, Profile } from "@/components/shared";
 import { createSupabaseBrowserClient } from "@/lib/supabase";
 import { downloadCreditNotePDF } from "@/lib/credit-note-pdf";
 import { SalesReturnModal } from "@/components/sales-return-modal";
+import { useRecordsPagination } from "@/components/records-pagination";
 
 type ReturnRecord = {
   id: string;
@@ -359,6 +360,7 @@ export function ReturnsPanel({
     }
     return true;
   });
+  const { pageItems: pagedReturns, pagination } = useRecordsPagination(filtered);
 
   // KPI aggregates
   const totalReturnsCount = filtered.length;
@@ -658,7 +660,7 @@ export function ReturnsPanel({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {filtered.map((r) => (
+                {pagedReturns.map((r) => (
                   <tr
                     key={r.id}
                     className="transition-colors hover:bg-slate-50/70 dark:hover:bg-slate-800/40"
@@ -751,6 +753,7 @@ export function ReturnsPanel({
             </table>
           </div>
         )}
+        {filtered.length > 0 && pagination}
       </div>
 
       {/* View Credit Note Details Modal */}

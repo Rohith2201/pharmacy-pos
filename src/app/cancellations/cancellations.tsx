@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { Branch, inr, Profile } from "@/components/shared";
 import { createSupabaseBrowserClient } from "@/lib/supabase";
+import { useRecordsPagination } from "@/components/records-pagination";
 
 type CancelledInvoice = {
   id: string;
@@ -177,7 +178,20 @@ export function CancellationsPanel({
     fetchData();
   }, [fetchData]);
 
-  // Role guard — billing staff cannot see this page
+  // --- Filtering ---
+  const filtered = records.filter((r) => {
+    const day = (r.cancelled_at ?? "").slice(0, 10);
+    const reason = (r.cancel_reason ?? "").toLowerCase();
+    return (
+      (!fromDate || day >= fromDate) &&
+      (!toDate || day <= toDate) &&
+      (!reasonSearch || reason.includes(reasonSearch.toLowerCase())) &&
+      (!branchFilter || r.store_id === branchFilter)
+    );
+  });
+  const { pageItems: pagedRecords, pagination } = useRecordsPagination(filtered);
+
+  // Role guard — billing staff cannot see this page.
   if (profile && profile.role === "billing") {
     return (
       <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4 text-center">
@@ -195,18 +209,6 @@ export function CancellationsPanel({
       </div>
     );
   }
-
-  // --- Filtering ---
-  const filtered = records.filter((r) => {
-    const day = (r.cancelled_at ?? "").slice(0, 10);
-    const reason = (r.cancel_reason ?? "").toLowerCase();
-    return (
-      (!fromDate || day >= fromDate) &&
-      (!toDate || day <= toDate) &&
-      (!reasonSearch || reason.includes(reasonSearch.toLowerCase())) &&
-      (!branchFilter || r.store_id === branchFilter)
-    );
-  });
 
   // --- Stats ---
   const totalCount = filtered.length;
@@ -504,7 +506,7 @@ export function CancellationsPanel({
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((row) => (
+                {pagedRecords.map((row) => (
                   <tr
                     key={row.id}
                     className="border-b border-slate-50 transition-colors last:border-0 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/50"
@@ -554,6 +556,7 @@ export function CancellationsPanel({
             </table>
           </div>
         )}
+        {filtered.length > 0 && pagination}
       </div>
     </div>
   );

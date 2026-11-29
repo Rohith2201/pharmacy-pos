@@ -19,6 +19,13 @@ type BarcodeDetectorConstructor = new (options?: {
   formats?: string[];
 }) => BarcodeDetectorLike;
 type BarcodeWindow = Window & { BarcodeDetector?: BarcodeDetectorConstructor };
+type StoreCreditHistoryEntry = {
+  credit_note_no: string;
+  issued_amount: number;
+  remaining_amount: number;
+  issued_at: string;
+  expires_at: string | null;
+};
 
 export function Billing({
   products,
@@ -34,6 +41,11 @@ export function Billing({
   const [mode, setMode] = useState<"Cash" | "UPI" | "Card">("UPI");
   const [customer, setCustomer] = useState("");
   const [phone, setPhone] = useState("");
+  const [creditBalance, setCreditBalance] = useState<number | null>(null);
+  const [creditHistory, setCreditHistory] = useState<StoreCreditHistoryEntry[]>([]);
+  const [creditNameMatches, setCreditNameMatches] = useState<string[]>([]);
+  const [creditToApply, setCreditToApply] = useState("0");
+  const [checkingCredit, setCheckingCredit] = useState(false);
   const [prescribedBy, setPrescribedBy] = useState("");
   const [address, setAddress] = useState("");
   const [message, setMessage] = useState("");
@@ -143,13 +155,65 @@ export function Billing({
   const subtotal = cart.reduce((s, p) => s + p.price * p.quantity, 0);
   const discountValue = Math.min(100, Math.max(0, Number(discount) || 0));
   const total = Math.round(subtotal * (1 - discountValue / 100));
+  const creditAmount = Math.min(
+    total,
+    Math.max(0, Number(creditToApply) || 0),
+    creditBalance ?? 0,
+  );
+  const remainingTotal = Math.max(0, total - creditAmount);
+  const lookupStoreCredit = useCallback(async () => {
+    if (!client || !phone.trim()) {
+      setMessage("Enter the customer phone number to look up store credit.");
+      return;
+    }
+    setCheckingCredit(true);
+    setMessage("");
+    const [balanceResult, historyResult, namesResult] = await Promise.all([
+      client.rpc("get_store_credit_balance", { phone_input: phone }),
+      client.rpc("get_store_credit_history", { phone_input: phone }),
+      client.rpc("get_store_credit_customer_names", { phone_input: phone }),
+    ]);
+    if (balanceResult.error || historyResult.error || namesResult.error) {
+      setCreditBalance(null);
+      setCreditHistory([]);
+      setCreditNameMatches([]);
+      setCreditToApply("0");
+      setMessage(balanceResult.error?.message || historyResult.error?.message || namesResult.error?.message || "Unable to look up store credit.");
+    } else {
+      const balance = Number(balanceResult.data ?? 0);
+      setCreditBalance(balance);
+      setCreditHistory((historyResult.data || []) as StoreCreditHistoryEntry[]);
+      const knownNames = ((namesResult.data || []) as Array<string | null>)
+        .filter((name): name is string => Boolean(name?.trim()));
+      setCreditNameMatches(knownNames);
+      setCreditToApply(String(balance));
+      setMessage(balance > 0 ? `Available store credit: ${inr(balance)}` : "No store credit found for this phone number.");
+    }
+    setCheckingCredit(false);
+  }, [client, phone, total]);
   const save = useCallback(async () => {
     if (!cart.length) return setMessage("Add at least one product.");
     if (!client) return setMessage("Connect Supabase to save invoices.");
+    if (creditAmount > 0) {
+      const knownNames = creditNameMatches.filter((name) =>
+        name.trim().toLowerCase() !== customer.trim().toLowerCase(),
+      );
+      const identityWarning = knownNames.length
+        ? `\n\nThis phone has credits under: ${knownNames.join(", ")}. Confirm this is the same customer?`
+        : "";
+      const confirmation = [
+        `Customer: ${customer || "Customer"}`,
+        `Phone: ${phone}`,
+        `Store credit applied: ${inr(creditAmount)}`,
+        `Remaining store credit: ${inr(Math.max(0, (creditBalance || 0) - creditAmount))}`,
+        `Amount due: ${inr(remainingTotal)}`,
+      ].join("\n");
+      if (!window.confirm(`Confirm store credit redemption?\n\n${confirmation}${identityWarning}`)) return;
+    }
     setSaving(true);
     setMessage("");
     try {
-      const { error } = await client.rpc("create_invoice", {
+      const { error } = await client.rpc("create_invoice_with_store_credit", {
         line_items: cart.map((p) => ({
           product_id: p.id,
           quantity: p.quantity,
@@ -158,6 +222,7 @@ export function Billing({
         customer_phone_input: phone,
         prescribed_by_input: prescribedBy,
         address_input: address,
+        credit_amount_input: creditAmount,
         payment_mode_input: mode,
         discount_percent_input: discountValue,
       });
@@ -167,6 +232,10 @@ export function Billing({
         setCart([]);
         setCustomer("");
         setPhone("");
+        setCreditBalance(null);
+        setCreditHistory([]);
+        setCreditNameMatches([]);
+        setCreditToApply("0");
         setPrescribedBy("");
         setAddress("");
         setDiscount("0");
@@ -179,6 +248,9 @@ export function Billing({
     address,
     cart,
     client,
+    creditAmount,
+    creditBalance,
+    creditNameMatches,
     customer,
     discountValue,
     mode,
@@ -412,10 +484,47 @@ export function Billing({
                 />
                 <input
                   value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
+                  onChange={(e) => {
+                    setPhone(e.target.value);
+                    setCreditBalance(null);
+                    setCreditHistory([]);
+                    setCreditNameMatches([]);
+                    setCreditToApply("0");
+                  }}
                   placeholder="Customer phone (optional)"
                   className="w-full rounded-lg border px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-800"
                 />
+                <div className="sm:col-span-2 xl:col-span-1">
+                  <button
+                    type="button"
+                    onClick={() => void lookupStoreCredit()}
+                    disabled={checkingCredit || !phone.trim()}
+                    className="rounded-lg border border-emerald-200 px-3 py-2 text-xs font-semibold text-emerald-700 disabled:opacity-50 dark:border-emerald-900 dark:text-emerald-300"
+                  >
+                    {checkingCredit ? "Checking…" : "Check store credit"}
+                  </button>
+                  {creditBalance !== null && creditBalance > 0 && (
+                    <p className="mt-2 text-xs text-emerald-700 dark:text-emerald-300">
+                      Available: {inr(creditBalance)}
+                    </p>
+                  )}
+                  {creditNameMatches.some((name) => name.trim().toLowerCase() !== customer.trim().toLowerCase()) && customer.trim() && (
+                    <p className="mt-2 rounded-lg bg-amber-100 px-3 py-2 text-xs text-amber-900 dark:bg-amber-950/50 dark:text-amber-200">
+                      This phone has store credit under another customer name: {creditNameMatches.filter((name) => name.trim().toLowerCase() !== customer.trim().toLowerCase()).join(", ")}. Confirm the customer before applying credit.
+                    </p>
+                  )}
+                  {creditHistory.length > 0 && (
+                    <div className="mt-3 space-y-1.5">
+                      <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">Credit history</p>
+                      {creditHistory.map((entry) => (
+                        <div key={entry.credit_note_no} className="flex justify-between gap-3 text-xs text-slate-500">
+                          <span>{entry.credit_note_no} · issued {inr(Number(entry.issued_amount))}{entry.expires_at ? ` · expires ${new Date(entry.expires_at).toLocaleDateString("en-IN")}` : ""}</span>
+                          <span>{entry.expires_at && new Date(entry.expires_at) <= new Date() ? "Expired" : `${inr(Number(entry.remaining_amount))} left`}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
                 <input
                   value={prescribedBy}
                   onChange={(e) => setPrescribedBy(e.target.value)}
@@ -454,6 +563,26 @@ export function Billing({
                 <span>Total</span>
                 <span className="tabular-nums">{inr(total)}</span>
               </div>
+              {creditBalance !== null && creditBalance > 0 && (
+                <>
+                  <label className="mt-3 flex items-center justify-between gap-3 text-sm">
+                    <span>Apply store credit</span>
+                    <input
+                      type="number"
+                      min="0"
+                      max={Math.min(total, creditBalance)}
+                      step="0.01"
+                      value={creditToApply}
+                      onChange={(event) => setCreditToApply(event.target.value)}
+                      className="w-28 rounded-lg border px-2 py-2 text-right dark:border-slate-700 dark:bg-slate-800"
+                    />
+                  </label>
+                  <div className="mt-2 flex justify-between text-sm font-semibold text-emerald-700 dark:text-emerald-300">
+                    <span>Amount due after credit</span>
+                    <span>{inr(remainingTotal)}</span>
+                  </div>
+                </>
+              )}
             </section>
             <section className="border-t pt-4 dark:border-slate-800">
               <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">

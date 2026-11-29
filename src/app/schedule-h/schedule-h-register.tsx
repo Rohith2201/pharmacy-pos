@@ -16,6 +16,7 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import { jsPDF } from "jspdf";
+import { useRecordsPagination } from "@/components/records-pagination";
 import * as XLSX from "xlsx";
 import { Branch, Profile } from "@/components/shared";
 import { createSupabaseBrowserClient } from "@/lib/supabase";
@@ -252,6 +253,25 @@ export function ScheduleHRegisterPanel({
     };
   }, [fetchData]);
 
+  // Filter entries
+  const filtered = entries.filter((e) => {
+    if (branchFilter && e.store_id !== branchFilter) return false;
+    if (scheduleFilter !== "ALL" && e.schedule_type !== scheduleFilter)
+      return false;
+    if (search) {
+      const q = search.trim().toLowerCase();
+      const match =
+        e.patient_name.toLowerCase().includes(q) ||
+        e.doctor_name.toLowerCase().includes(q) ||
+        e.medicine_name.toLowerCase().includes(q) ||
+        e.invoice_no.toLowerCase().includes(q) ||
+        e.batch_no.toLowerCase().includes(q);
+      if (!match) return false;
+    }
+    return true;
+  });
+  const { pageItems: pagedEntries, pagination } = useRecordsPagination(filtered);
+
   // Role guard
   if (profile && profile.role !== "owner" && profile.role !== "admin") {
     return (
@@ -271,24 +291,6 @@ export function ScheduleHRegisterPanel({
       </div>
     );
   }
-
-  // Filter entries
-  const filtered = entries.filter((e) => {
-    if (branchFilter && e.store_id !== branchFilter) return false;
-    if (scheduleFilter !== "ALL" && e.schedule_type !== scheduleFilter)
-      return false;
-    if (search) {
-      const q = search.trim().toLowerCase();
-      const match =
-        e.patient_name.toLowerCase().includes(q) ||
-        e.doctor_name.toLowerCase().includes(q) ||
-        e.medicine_name.toLowerCase().includes(q) ||
-        e.invoice_no.toLowerCase().includes(q) ||
-        e.batch_no.toLowerCase().includes(q);
-      if (!match) return false;
-    }
-    return true;
-  });
 
   // KPI Calculations
   const totalEntries = filtered.length;
@@ -640,7 +642,7 @@ export function ScheduleHRegisterPanel({
       </div>
 
       {/* Filter Bar */}
-      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 p-4 dark:border-slate-800 dark:bg-slate-900">
         {/* Schedule Filter Pills */}
         <div className="flex items-center rounded-xl border border-slate-200 bg-slate-50 p-1 dark:border-slate-700 dark:bg-slate-800">
           <button
@@ -779,7 +781,7 @@ export function ScheduleHRegisterPanel({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {filtered.map((entry) => (
+                {pagedEntries.map((entry) => (
                   <tr
                     key={entry.id}
                     className="transition-colors hover:bg-slate-50/70 dark:hover:bg-slate-800/40"
@@ -852,6 +854,7 @@ export function ScheduleHRegisterPanel({
                 ))}
               </tbody>
             </table>
+            {pagination}
           </div>
         )}
       </div>

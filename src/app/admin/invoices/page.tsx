@@ -7,6 +7,7 @@ import { useApp } from "@/components/app-provider";
 import { AdminOnly } from "@/app/admin/admin-access";
 import { inr } from "@/components/shared";
 import { SalesReturnModal } from "@/components/sales-return-modal";
+import { useRecordsPagination } from "@/components/records-pagination";
 
 export default function AdminInvoicesPage() {
   const { client, profile } = useApp();
@@ -100,6 +101,7 @@ export default function AdminInvoicesPage() {
       invoices.map((invoice) => [invoice.store_id, invoice.store_name]),
     ).entries(),
   ];
+  const { pageItems: pagedInvoices, pagination } = useRecordsPagination(visibleInvoices);
 
   function downloadPdf(
     rows: Array<{
@@ -727,7 +729,7 @@ export default function AdminInvoicesPage() {
               </tr>
             </thead>
             <tbody>
-              {visibleInvoices.map((invoice) => (
+              {pagedInvoices.map((invoice) => (
                 <tr key={invoice.id} className="border-t dark:border-slate-800">
                   <td className="p-4 font-semibold">{invoice.invoice_no}</td>
                   <td className="p-4">{invoice.store_name}</td>
@@ -782,6 +784,7 @@ export default function AdminInvoicesPage() {
             </tbody>
           </table>
         </div>
+        {pagination}
         {viewingInvoice && (
           <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/50 p-4">
             <div className="max-h-[85vh] w-full max-w-2xl overflow-auto rounded-2xl bg-white p-6 shadow-2xl dark:bg-slate-900">

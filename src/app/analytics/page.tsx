@@ -29,6 +29,7 @@ type InvoiceRecord = {
   id: string;
   invoice_no: string;
   total: number;
+  store_credit_applied: number;
   payment_mode: string;
   status: string;
   created_at: string;
@@ -41,6 +42,7 @@ const PAYMENT_COLORS: Record<string, string> = {
   UPI: "#3b82f6",
   Card: "#8b5cf6",
   Credit: "#f59e0b",
+  "Store Credit": "#f59e0b",
 };
 
 export default function AnalyticsPage() {
@@ -67,7 +69,7 @@ export default function AnalyticsPage() {
       let query = client!
         .from("invoices")
         .select(
-          "id, invoice_no, total, payment_mode, status, created_at, store_id, stores(name)",
+          "id, invoice_no, total, store_credit_applied, payment_mode, status, created_at, store_id, stores(name)",
         )
         .eq("status", "active")
         .order("created_at", { ascending: true });
@@ -151,13 +153,24 @@ export default function AnalyticsPage() {
     { name: string; value: number; count: number }
   >();
   for (const inv of filtered) {
-    const mode = inv.payment_mode || "Other";
-    if (!paymentMap.has(mode)) {
-      paymentMap.set(mode, { name: mode, value: 0, count: 0 });
+    const creditApplied = Number(inv.store_credit_applied || 0);
+    const paidBySelectedMode = Math.max(0, Number(inv.total || 0) - creditApplied);
+    const tenders = [
+      ...(paidBySelectedMode > 0
+        ? [{ mode: inv.payment_mode || "Other", amount: paidBySelectedMode }]
+        : []),
+      ...(creditApplied > 0
+        ? [{ mode: "Store Credit", amount: creditApplied }]
+        : []),
+    ];
+    for (const { mode, amount } of tenders) {
+      if (!paymentMap.has(mode)) {
+        paymentMap.set(mode, { name: mode, value: 0, count: 0 });
+      }
+      const p = paymentMap.get(mode)!;
+      p.value += amount;
+      p.count += 1;
     }
-    const p = paymentMap.get(mode)!;
-    p.value += inv.total || 0;
-    p.count += 1;
   }
   const paymentData = Array.from(paymentMap.values()).sort(
     (a, b) => b.value - a.value,

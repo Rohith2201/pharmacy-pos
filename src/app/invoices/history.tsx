@@ -6,6 +6,7 @@ import { jsPDF } from "jspdf";
 import { Invoice, InvoiceItem, inr } from "@/components/shared";
 import { createSupabaseBrowserClient } from "@/lib/supabase";
 import { SalesReturnModal } from "@/components/sales-return-modal";
+import { useRecordsPagination } from "@/components/records-pagination";
 
 export function History({
   invoices,
@@ -56,6 +57,7 @@ export function History({
       (!toDate || date <= toDate)
     );
   });
+  const { pageItems: pagedList, pagination } = useRecordsPagination(list);
   async function cancel(id: string) {
     const reason = prompt("Reason for cancellation:");
     if (!reason || !client) return;
@@ -619,7 +621,7 @@ export function History({
             </tr>
           </thead>
           <tbody>
-            {list.map((i) => (
+            {pagedList.map((i) => (
               <tr key={i.id} className="border-t dark:border-slate-800">
                 <td className="p-4 font-semibold text-blue-600">
                   {i.invoice_no}
@@ -686,6 +688,7 @@ export function History({
           </tbody>
         </table>
       </div>
+      {pagination}
       {selected && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/50 p-4">
           <div className="max-h-[90vh] w-full max-w-2xl overflow-auto rounded-2xl bg-white p-6 shadow-2xl dark:bg-slate-900">

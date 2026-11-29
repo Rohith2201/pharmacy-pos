@@ -62,6 +62,7 @@ export function SalesReturnModal({
   const [loading, setLoading] = useState(true);
   const [items, setItems] = useState<ReturnableItem[]>([]);
   const [refundMode, setRefundMode] = useState<"Cash" | "UPI" | "Store Credit">("Cash");
+  const [customerPhone, setCustomerPhone] = useState(invoice.customer_phone || "");
   const [returnReason, setReturnReason] = useState("Prescription changed by doctor");
   const [customReason, setCustomReason] = useState("");
   const [restock, setRestock] = useState(true);
@@ -193,12 +194,13 @@ export function SalesReturnModal({
     }));
 
     const { data: returnResult, error: submitErr } = await client.rpc(
-      "process_sales_return",
+      "process_sales_return_with_phone",
       {
         invoice_id_input: invoice.id,
         returned_items: payload,
         refund_mode_input: refundMode,
         return_reason_input: finalReason,
+        customer_phone_input: customerPhone,
       },
     );
 
@@ -232,7 +234,7 @@ export function SalesReturnModal({
       invoice_no: invoice.invoice_no,
       invoice_date: invoice.created_at,
       customer_name: invoice.customer_name || "Walk-in",
-      customer_phone: invoice.customer_phone || "",
+      customer_phone: customerPhone,
       refund_mode: refundMode,
       return_reason: finalReason,
       total_refund: totalRefund,
@@ -459,6 +461,21 @@ export function SalesReturnModal({
               </div>
             </div>
 
+            {refundMode === "Store Credit" && (
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  Customer phone for store credit
+                </label>
+                <input
+                  type="tel"
+                  value={customerPhone}
+                  onChange={(event) => setCustomerPhone(event.target.value)}
+                  placeholder="Enter customer phone number"
+                  className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                />
+              </div>
+            )}
+
             {/* Return Reason */}
             <div>
               <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
@@ -515,7 +532,7 @@ export function SalesReturnModal({
               <button
                 type="button"
                 onClick={() => void handleSubmit()}
-                disabled={submitting || selectedItems.length === 0}
+                disabled={submitting || selectedItems.length === 0 || (refundMode === "Store Credit" && !customerPhone.trim())}
                 className="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-5 py-2.5 text-xs font-bold text-white shadow-md hover:bg-rose-700 disabled:opacity-50"
               >
                 {submitting ? (

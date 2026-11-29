@@ -28,6 +28,8 @@ import {
   ShieldCheck,
   Truck,
   RotateCcw,
+  CreditCard,
+  Settings2,
 } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useApp } from "@/components/app-provider";
@@ -47,6 +49,8 @@ const navigation = [
   ["Audit log", ClipboardList, "/audit-log"],
   ["Cancellations", FileX2, "/cancellations"],
   ["Sales returns", RotateCcw, "/returns"],
+  ["Store credits", CreditCard, "/store-credits"],
+  ["Store credit policy", Settings2, "/settings/store-credits"],
   ["Schedule H / H1 register", ShieldCheck, "/schedule-h"],
   ["Settings", Settings, "/settings"],
 ] as const;
@@ -58,6 +62,7 @@ const billingNavigation = [
   ["Expiry tracking", CalendarClock, "/expiry-tracking"],
   ["Invoice history", FileText, "/invoices"],
   ["Sales returns", RotateCcw, "/returns"],
+  ["Store credits", CreditCard, "/store-credits"],
 ] as const;
 
 const ownerNavigation = [...navigation, ["Team", UsersIcon, "/team"]] as const;
@@ -80,6 +85,8 @@ const adminNavigation = [
   ["Audit log", ClipboardList, "/audit-log"],
   ["Cancellations", FileX2, "/admin/cancellations"],
   ["Sales returns", RotateCcw, "/returns"],
+  ["Store credits", CreditCard, "/store-credits"],
+  ["Store credit policy", Settings2, "/settings/store-credits"],
   ["Schedule H / H1 register", ShieldCheck, "/schedule-h"],
   ["Settings", Settings, "/admin/settings"],
 ] as const;
@@ -105,14 +112,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const shellProfile = mounted ? profile : null;
   const section = pathname.startsWith("/admin/branch/")
     ? "Branch overview"
-    : pathname.startsWith("/doctor") || pathname.startsWith("/doctors")
-      ? "Doctor performance"
-      : pathname.startsWith("/admin/")
-        ? adminNavigation.find(([, , href]) => href === pathname)?.[0] ||
-          "Admin dashboard"
-        : (shellProfile?.role === "owner" ? ownerNavigation : navigation).find(
-            ([, , href]) => href === pathname,
-          )?.[0] || "Dashboard";
+    : pathname.startsWith("/settings/store-credits")
+      ? "Store credit policy"
+      : pathname.startsWith("/doctor") || pathname.startsWith("/doctors")
+        ? "Doctor performance"
+        : pathname.startsWith("/admin/")
+          ? adminNavigation.find(([, , href]) => href === pathname)?.[0] ||
+            "Admin dashboard"
+          : (shellProfile?.role === "owner" ? ownerNavigation : navigation).find(
+              ([, , href]) => href === pathname,
+            )?.[0] || "Dashboard";
 
   useEffect(() => {
     if (loading) return;
@@ -198,6 +207,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         "/admin/invoices",
         "/customers",
         "/returns",
+        "/store-credits",
         "/audit-log",
         "/cancellations",
         "/admin/cancellations",
@@ -211,6 +221,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         "/admin/users",
         "/team",
         "/settings",
+        "/settings/store-credits",
         "/admin/settings",
       ],
     },

@@ -4,12 +4,13 @@ import { useEffect, useMemo, useState } from "react";
 import {
   ArrowDownWideNarrow,
   BarChart3,
-  Search,
   TrendingDown,
   TrendingUp,
 } from "lucide-react";
 import { useApp } from "@/components/app-provider";
 import { inr } from "@/components/shared";
+import { useRecordsPagination } from "@/components/records-pagination";
+import { RecordsFilterBar } from "@/components/records-filter-bar";
 
 type PerformanceRow = {
   store_id: string;
@@ -95,6 +96,8 @@ export default function ProductPerformancePage() {
         );
       });
   }, [rows, categoryFilter, search, sortMode]);
+  const { pageItems: pagedRows, pagination } =
+    useRecordsPagination(matchingRows);
 
   if (profile && profile.role !== "owner" && profile.role !== "admin") {
     return (
@@ -163,75 +166,85 @@ export default function ProductPerformancePage() {
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 rounded-2xl p-2 dark:bg-slate-900/60">
-        <label className="flex min-w-48 flex-1 items-center gap-2 rounded-xl bg-slate-100 px-3 dark:bg-slate-800">
-          <Search size={16} className="text-slate-400" />
-          <input
-            aria-label="Search products"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search product, company, branch..."
-            className="w-full bg-transparent py-2.5 text-sm outline-none"
-          />
-        </label>
-        <select
-          aria-label="Sort product performance"
-          value={sortMode}
-          onChange={(event) => setSortMode(event.target.value as SortMode)}
-          className="rounded-xl bg-slate-100 px-3 py-2.5 text-sm dark:bg-slate-800"
-        >
-          <option value="revenue">Rank by revenue</option>
-          <option value="units">Rank by units sold</option>
-          <option value="slowest">Slowest sellers first</option>
-        </select>
-        <select
-          aria-label="Filter by category"
-          value={categoryFilter}
-          onChange={(event) => setCategoryFilter(event.target.value)}
-          className="rounded-xl bg-slate-100 px-3 py-2.5 text-sm dark:bg-slate-800"
-        >
-          <option value="">All categories</option>
-          <option value="Medical">Medical</option>
-          <option value="Fancy">Fancy</option>
-        </select>
-        {branchFilterVisible && (
-          <select
-            aria-label="Filter by branch"
-            value={branchFilter}
-            onChange={(event) => setBranchFilter(event.target.value)}
-            className="rounded-xl bg-slate-100 px-3 py-2.5 text-sm dark:bg-slate-800"
-          >
-            <option value="">All branches</option>
-            {branches.map((branch) => (
-              <option key={branch.id} value={branch.id}>
-                {branch.name}
-              </option>
-            ))}
-          </select>
-        )}
-        <label className="flex items-center gap-2 rounded-xl bg-slate-100 px-3 text-xs text-slate-500 dark:bg-slate-800">
-          From
-          <input
-            aria-label="Sales from date"
-            type="date"
-            value={fromDate}
-            max={toDate || undefined}
-            onChange={(event) => setFromDate(event.target.value)}
-            className="bg-transparent py-2.5 text-sm text-slate-700 dark:text-slate-200"
-          />
-        </label>
-        <label className="flex items-center gap-2 rounded-xl bg-slate-100 px-3 text-xs text-slate-500 dark:bg-slate-800">
-          To
-          <input
-            aria-label="Sales to date"
-            type="date"
-            value={toDate}
-            min={fromDate || undefined}
-            onChange={(event) => setToDate(event.target.value)}
-            className="bg-transparent py-2.5 text-sm text-slate-700 dark:text-slate-200"
-          />
-        </label>
-      </div>
+      <RecordsFilterBar
+        fields={[
+          {
+            key: "search",
+            type: "search",
+            placeholder: "Search product, company, branch...",
+          },
+          {
+            key: "sortMode",
+            type: "select",
+            label: "Rank products",
+            options: [
+              { value: "revenue", label: "Rank by revenue" },
+              { value: "units", label: "Rank by units sold" },
+              { value: "slowest", label: "Slowest sellers first" },
+            ],
+          },
+          {
+            key: "categoryFilter",
+            type: "select",
+            label: "Category",
+            emptyOption: "All categories",
+            options: [
+              { value: "Medical", label: "Medical" },
+              { value: "Fancy", label: "Fancy" },
+            ],
+          },
+          ...(branchFilterVisible
+            ? [
+                {
+                  key: "branchFilter",
+                  type: "select" as const,
+                  label: "Branch",
+                  emptyOption: "All branches",
+                  options: branches.map((branch) => ({
+                    value: branch.id,
+                    label: branch.name,
+                  })),
+                },
+              ]
+            : []),
+          {
+            key: "fromDate",
+            type: "date",
+            label: "Sales from date",
+            maxKey: "toDate",
+          },
+          {
+            key: "toDate",
+            type: "date",
+            label: "Sales to date",
+            minKey: "fromDate",
+          },
+        ]}
+        values={{
+          search,
+          sortMode,
+          categoryFilter,
+          branchFilter,
+          fromDate,
+          toDate,
+        }}
+        onChange={(key, value) => {
+          if (key === "search") setSearch(value);
+          if (key === "sortMode") setSortMode(value as SortMode);
+          if (key === "categoryFilter") setCategoryFilter(value);
+          if (key === "branchFilter") setBranchFilter(value);
+          if (key === "fromDate") setFromDate(value);
+          if (key === "toDate") setToDate(value);
+        }}
+        onClear={() => {
+          setSearch("");
+          setSortMode("revenue");
+          setCategoryFilter("");
+          setBranchFilter("");
+          setFromDate("");
+          setToDate("");
+        }}
+      />
       <p className="-mt-3 flex items-center gap-1.5 text-xs text-slate-500">
         <ArrowDownWideNarrow size={14} />
         {fromDate || toDate
@@ -263,7 +276,7 @@ export default function ProductPerformancePage() {
             </tr>
           </thead>
           <tbody>
-            {matchingRows.map((row, index) => {
+            {pagedRows.map((row, index) => {
               const noSales = Number(row.units_sold) === 0;
               const slow =
                 !noSales &&
@@ -357,6 +370,7 @@ export default function ProductPerformancePage() {
           </tbody>
         </table>
       </div>
+      {matchingRows.length > 0 && pagination}
     </div>
   );
 }

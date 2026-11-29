@@ -31,6 +31,7 @@ import {
 import { inr } from "@/components/shared";
 import { useApp } from "@/components/app-provider";
 import { createSupabaseBrowserClient } from "@/lib/supabase";
+import { useRecordsPagination } from "@/components/records-pagination";
 import { doctorToSlug, normalizeDoctorName } from "../doctor-utils";
 
 type InvoiceItem = {
@@ -188,25 +189,6 @@ export default function DoctorDetailPage() {
     };
   }, [fetchData]);
 
-  // Role guard
-  if (profile && profile.role !== "owner" && profile.role !== "admin") {
-    return (
-      <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4 text-center">
-        <div className="grid h-16 w-16 place-items-center rounded-2xl bg-rose-100 dark:bg-rose-950/40">
-          <Lock size={28} className="text-rose-600 dark:text-rose-400" />
-        </div>
-        <div>
-          <p className="text-lg font-semibold text-rose-700 dark:text-rose-300">
-            Access Restricted
-          </p>
-          <p className="mt-1 text-sm text-slate-500">
-            Doctor insights are only available to owners and administrators.
-          </p>
-        </div>
-      </div>
-    );
-  }
-
   const filteredInvoices = invoices.filter((inv) => {
     if (branchFilter && inv.store_id !== branchFilter) return false;
     return true;
@@ -245,6 +227,27 @@ export default function DoctorDetailPage() {
   const filteredMedicines = allMedicines.filter((m) =>
     m.name.toLowerCase().includes(medicineSearch.trim().toLowerCase()),
   );
+  const medicinePagination = useRecordsPagination(filteredMedicines);
+  const invoicePagination = useRecordsPagination(filteredInvoices);
+
+  // Role guard stays after hooks so the page never changes its hook order.
+  if (profile && profile.role !== "owner" && profile.role !== "admin") {
+    return (
+      <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4 text-center">
+        <div className="grid h-16 w-16 place-items-center rounded-2xl bg-rose-100 dark:bg-rose-950/40">
+          <Lock size={28} className="text-rose-600 dark:text-rose-400" />
+        </div>
+        <div>
+          <p className="text-lg font-semibold text-rose-700 dark:text-rose-300">
+            Access Restricted
+          </p>
+          <p className="mt-1 text-sm text-slate-500">
+            Doctor insights are only available to owners and administrators.
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   // Time trend data (group by date)
   const timeMap = new Map<string, { date: string; revenue: number; count: number }>();
@@ -556,7 +559,7 @@ export default function DoctorDetailPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {filteredMedicines.map((m) => {
+                {medicinePagination.pageItems.map((m) => {
                   const share =
                     totalUnitsDispensed > 0
                       ? Math.round((m.quantity / totalUnitsDispensed) * 100)
@@ -588,6 +591,7 @@ export default function DoctorDetailPage() {
             </table>
           </div>
         )}
+        {filteredMedicines.length > 0 && medicinePagination.pagination}
       </div>
 
       {/* Patient Invoices Log */}
@@ -616,7 +620,7 @@ export default function DoctorDetailPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {filteredInvoices.map((inv) => (
+                {invoicePagination.pageItems.map((inv) => (
                   <tr
                     key={inv.id}
                     className="transition-colors hover:bg-slate-50/70 dark:hover:bg-slate-800/40"
@@ -660,6 +664,7 @@ export default function DoctorDetailPage() {
             </table>
           </div>
         )}
+        {filteredInvoices.length > 0 && invoicePagination.pagination}
       </div>
     </div>
   );

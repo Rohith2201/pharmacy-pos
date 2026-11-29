@@ -5,7 +5,8 @@ import { useApp } from "@/components/app-provider";
 import { AdminOnly } from "@/app/admin/admin-access";
 import { SearchableSelect } from "@/components/searchable-select";
 import { useRecordsPagination } from "@/components/records-pagination";
-import { Search, X } from "lucide-react";
+import { RecordsFilterBar } from "@/components/records-filter-bar";
+import { X } from "lucide-react";
 
 type Product = {
   id: string;
@@ -143,7 +144,8 @@ export default function StockMovementsPage() {
       (!toDate || date <= toDate)
     );
   });
-  const { pageItems: pagedRows, pagination } = useRecordsPagination(filteredRows);
+  const { pageItems: pagedRows, pagination } =
+    useRecordsPagination(filteredRows);
   if (!profile || (profile.role !== "owner" && profile.role !== "admin"))
     return (
       <p className="rounded-2xl border bg-white p-6 text-sm text-slate-500">
@@ -249,43 +251,44 @@ export default function StockMovementsPage() {
           )}
         </form>
       )}
-      <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-white/70 p-2 dark:bg-slate-900/60">
-        <div className="relative min-w-52 flex-1">
-          <Search size={16} className="absolute left-3 top-3 text-slate-400" />
-          <input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search product, reason, or branch..."
-            className="w-full rounded-xl bg-slate-100 py-2.5 pl-9 pr-3 text-sm dark:bg-slate-800"
-          />
-        </div>
-        <select
-          aria-label="Filter movement direction"
-          value={typeFilter}
-          onChange={(e) => setTypeFilter(e.target.value)}
-          className="rounded-xl bg-slate-100 px-3 py-2.5 text-sm dark:bg-slate-800"
-        >
-          <option value="">All changes</option>
-          <option value="in">Stock added</option>
-          <option value="out">Stock reduced</option>
-        </select>
-        <input
-          aria-label="Movements from date"
-          type="date"
-          value={fromDate}
-          max={toDate || undefined}
-          onChange={(e) => setFromDate(e.target.value)}
-          className="rounded-xl bg-slate-100 px-3 py-2.5 text-sm dark:bg-slate-800"
-        />
-        <input
-          aria-label="Movements to date"
-          type="date"
-          value={toDate}
-          min={fromDate || undefined}
-          onChange={(e) => setToDate(e.target.value)}
-          className="rounded-xl bg-slate-100 px-3 py-2.5 text-sm dark:bg-slate-800"
-        />
-      </div>
+      <RecordsFilterBar
+        fields={[
+          {
+            key: "search",
+            type: "search",
+            placeholder: "Search product, reason, or branch...",
+          },
+          {
+            key: "typeFilter",
+            type: "select",
+            label: "Movement direction",
+            emptyOption: "All changes",
+            options: [
+              { value: "in", label: "Stock added" },
+              { value: "out", label: "Stock reduced" },
+            ],
+          },
+          {
+            key: "fromDate",
+            type: "date",
+            label: "Movements from date",
+            maxKey: "toDate",
+          },
+          {
+            key: "toDate",
+            type: "date",
+            label: "Movements to date",
+            minKey: "fromDate",
+          },
+        ]}
+        values={{ search, typeFilter, fromDate, toDate }}
+        onChange={(key, value) => {
+          if (key === "search") setSearch(value);
+          if (key === "typeFilter") setTypeFilter(value);
+          if (key === "fromDate") setFromDate(value);
+          if (key === "toDate") setToDate(value);
+        }}
+      />
       <div className="overflow-auto rounded-2xl border bg-white dark:border-slate-800 dark:bg-slate-900">
         <table className="w-full text-left text-sm">
           <thead className="bg-slate-50 text-xs uppercase text-slate-500 dark:bg-slate-950">

@@ -4,6 +4,8 @@ import { FormEvent, useCallback, useEffect, useState } from "react";
 import { ChevronDown, Pencil, Plus, UserPlus, X } from "lucide-react";
 import { useApp } from "@/components/app-provider";
 import { AdminOnly } from "@/app/admin/admin-access";
+import { useRecordsPagination } from "@/components/records-pagination";
+import { RecordsFilterBar } from "@/components/records-filter-bar";
 
 type AdminUser = {
   user_id: string;
@@ -123,6 +125,8 @@ export default function AdminUsersPage() {
       (!roleFilter || user.role === roleFilter) &&
       (!branchFilter || branchIdsForUser(user).includes(branchFilter)),
   );
+  const { pageItems: pagedUsers, pagination } =
+    useRecordsPagination(visibleUsers);
 
   function editUser(user: AdminUser) {
     setUserId(user.user_id);
@@ -276,39 +280,43 @@ export default function AdminUsersPage() {
             {error}
           </p>
         )}
-        <div className="flex flex-wrap gap-2 rounded-2xl p-2 dark:bg-slate-900/60">
-          <input
-            aria-label="Search users"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search users..."
-            className="min-w-48 flex-1 rounded-xl bg-slate-100 px-4 py-2.5 text-sm dark:bg-slate-800"
-          />
-          <select
-            aria-label="Filter users by role"
-            value={roleFilter}
-            onChange={(event) => setRoleFilter(event.target.value)}
-            className="rounded-xl bg-slate-100 px-3 py-2.5 text-sm dark:bg-slate-800"
-          >
-            <option value="">All roles</option>
-            <option value="admin">Admin</option>
-            <option value="owner">Owner</option>
-            <option value="billing">Billing</option>
-          </select>
-          <select
-            aria-label="Filter users by branch"
-            value={branchFilter}
-            onChange={(event) => setBranchFilter(event.target.value)}
-            className="rounded-xl bg-slate-100 px-3 py-2.5 text-sm dark:bg-slate-800"
-          >
-            <option value="">All branches</option>
-            {branches.map((branch) => (
-              <option key={branch.id} value={branch.id}>
-                {branch.name}
-              </option>
-            ))}
-          </select>
-        </div>
+        <RecordsFilterBar
+          fields={[
+            { key: "search", type: "search", placeholder: "Search users..." },
+            {
+              key: "roleFilter",
+              type: "select",
+              label: "Role",
+              emptyOption: "All roles",
+              options: [
+                { value: "admin", label: "Admin" },
+                { value: "owner", label: "Owner" },
+                { value: "billing", label: "Billing" },
+              ],
+            },
+            {
+              key: "branchFilter",
+              type: "select",
+              label: "Branch",
+              emptyOption: "All branches",
+              options: branches.map((branch) => ({
+                value: branch.id,
+                label: branch.name,
+              })),
+            },
+          ]}
+          values={{ search, roleFilter, branchFilter }}
+          onChange={(key, value) => {
+            if (key === "search") setSearch(value);
+            if (key === "roleFilter") setRoleFilter(value);
+            if (key === "branchFilter") setBranchFilter(value);
+          }}
+          onClear={() => {
+            setSearch("");
+            setRoleFilter("");
+            setBranchFilter("");
+          }}
+        />
         <div className="overflow-auto rounded-2xl border border-rose-200 bg-white shadow-sm dark:border-rose-900 dark:bg-slate-900">
           <table className="w-full text-left text-sm">
             <thead className="bg-rose-50 text-xs uppercase text-rose-800 dark:bg-rose-950/40 dark:text-rose-200">
@@ -322,7 +330,7 @@ export default function AdminUsersPage() {
               </tr>
             </thead>
             <tbody>
-              {visibleUsers.map((user) => (
+              {pagedUsers.map((user) => (
                 <tr
                   key={user.user_id}
                   className="border-t align-top dark:border-slate-800"
@@ -375,6 +383,7 @@ export default function AdminUsersPage() {
             </tbody>
           </table>
         </div>
+        {visibleUsers.length > 0 && pagination}
       </div>
     </AdminOnly>
   );

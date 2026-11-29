@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Search } from "lucide-react";
 import { useApp } from "@/components/app-provider";
 import { AdminOnly } from "@/app/admin/admin-access";
 import { useRecordsPagination } from "@/components/records-pagination";
+import { RecordsFilterBar } from "@/components/records-filter-bar";
 
 type AuditRow = {
   id: string;
@@ -94,63 +94,46 @@ export default function AuditLogPage() {
           Recorded activity, newest first.
         </p>
       </div>
-      <div className="flex flex-wrap items-center gap-2 rounded-2xl p-2 dark:bg-slate-900/60">
-        <div className="relative min-w-52 flex-1">
-          <Search size={16} className="absolute left-3 top-3 text-slate-400" />
-          <input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search action, entity, or details..."
-            className="w-full rounded-xl bg-slate-100 py-2.5 pl-9 pr-3 text-sm dark:bg-slate-800"
-          />
-        </div>
-        {(profile.role === "admin" || allBranches) && (
-          <select
-            aria-label="Filter by branch"
-            value={branchId}
-            onChange={(e) => setBranchId(e.target.value)}
-            className="rounded-xl bg-slate-100 px-3 py-2.5 text-sm dark:bg-slate-800"
-          >
-            <option value="">All branches</option>
-            {branchOptions.map((branch) => (
-              <option key={branch.id} value={branch.id}>
-                {branch.name}
-              </option>
-            ))}
-          </select>
-        )}
-        <select
-          aria-label="Filter by audit action"
-          value={actionFilter}
-          onChange={(e) => setActionFilter(e.target.value)}
-          className="rounded-xl bg-slate-100 px-3 py-2.5 text-sm dark:bg-slate-800"
-        >
-          <option value="">All actions</option>
-          {Array.from(new Set(rows.map((row) => row.action)))
-            .sort()
-            .map((action) => (
-              <option key={action} value={action}>
-                {action.replaceAll("_", " ")}
-              </option>
-            ))}
-        </select>
-        <input
-          aria-label="Audit events from date"
-          type="date"
-          value={fromDate}
-          max={toDate || undefined}
-          onChange={(e) => setFromDate(e.target.value)}
-          className="rounded-xl bg-slate-100 px-3 py-2.5 text-sm dark:bg-slate-800"
-        />
-        <input
-          aria-label="Audit events to date"
-          type="date"
-          value={toDate}
-          min={fromDate || undefined}
-          onChange={(e) => setToDate(e.target.value)}
-          className="rounded-xl bg-slate-100 px-3 py-2.5 text-sm dark:bg-slate-800"
-        />
-      </div>
+      <RecordsFilterBar
+        fields={[
+          { key: "search", type: "search", placeholder: "Search action, entity, or details..." },
+          ...(profile.role === "admin" || allBranches
+            ? [{
+                key: "branchId",
+                type: "select" as const,
+                label: "Branch",
+                emptyOption: "All branches",
+                options: branchOptions.map((branch) => ({ value: branch.id, label: branch.name })),
+              }]
+            : []),
+          {
+            key: "actionFilter",
+            type: "select",
+            label: "Audit action",
+            emptyOption: "All actions",
+            options: Array.from(new Set(rows.map((row) => row.action)))
+              .sort()
+              .map((action) => ({ value: action, label: action.replaceAll("_", " ") })),
+          },
+          { key: "fromDate", type: "date", label: "Audit events from", maxKey: "toDate" },
+          { key: "toDate", type: "date", label: "Audit events to", minKey: "fromDate" },
+        ]}
+        values={{ search, branchId, actionFilter, fromDate, toDate }}
+        onChange={(key, value) => {
+          if (key === "search") setSearch(value);
+          if (key === "branchId") setBranchId(value);
+          if (key === "actionFilter") setActionFilter(value);
+          if (key === "fromDate") setFromDate(value);
+          if (key === "toDate") setToDate(value);
+        }}
+        onClear={() => {
+          setSearch("");
+          setBranchId("");
+          setActionFilter("");
+          setFromDate("");
+          setToDate("");
+        }}
+      />
       {error && (
         <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>
       )}

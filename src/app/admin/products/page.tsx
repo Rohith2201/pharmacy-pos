@@ -5,6 +5,8 @@ import { Pencil, Trash2, X } from "lucide-react";
 import { useApp } from "@/components/app-provider";
 import { AdminOnly } from "@/app/admin/admin-access";
 import { Product, inr } from "@/components/shared";
+import { useRecordsPagination } from "@/components/records-pagination";
+import { RecordsFilterBar } from "@/components/records-filter-bar";
 
 type AdminProduct = Product & { store_id: string; store_name: string };
 
@@ -79,6 +81,8 @@ export default function AdminProductsPage() {
         .toLowerCase()
         .includes(search.toLowerCase()),
   );
+  const { pageItems: pagedProducts, pagination } =
+    useRecordsPagination(matchingProducts);
   const selectedProduct = products.find((product) => product.id === selectedId);
 
   function chooseProduct(name: string) {
@@ -240,48 +244,58 @@ export default function AdminProductsPage() {
             {showAdd ? "Close add product" : "Add product"}
           </button>
         </div>
-        <div className="flex flex-wrap items-center gap-2 rounded-2xl dark:bg-slate-900/60">
-          <input
-            aria-label="Search products"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search products..."
-            className="min-w-48 flex-1 rounded-xl bg-slate-100 px-4 py-2.5 text-sm dark:bg-slate-800"
-          />
-          <select
-            aria-label="Filter by branch"
-            value={branchFilter}
-            onChange={(event) => setBranchFilter(event.target.value)}
-            className="rounded-xl bg-slate-100 px-3 py-2.5 text-sm dark:bg-slate-800"
-          >
-            <option value="">All branches</option>
-            {branches.map((branch) => (
-              <option key={branch.id} value={branch.id}>
-                {branch.name}
-              </option>
-            ))}
-          </select>
-          <select
-            aria-label="Filter by category"
-            value={categoryFilter}
-            onChange={(event) => setCategoryFilter(event.target.value)}
-            className="rounded-xl bg-slate-100 px-3 py-2.5 text-sm dark:bg-slate-800"
-          >
-            <option value="">All categories</option>
-            <option value="Medical">Medical</option>
-            <option value="Fancy">Fancy</option>
-          </select>
-          <select
-            aria-label="Filter by stock"
-            value={stockFilter}
-            onChange={(event) => setStockFilter(event.target.value)}
-            className="rounded-xl bg-slate-100 px-3 py-2.5 text-sm dark:bg-slate-800"
-          >
-            <option value="">All stock</option>
-            <option value="low">Low stock (10 or less)</option>
-            <option value="available">In stock (more than 10)</option>
-          </select>
-        </div>
+        <RecordsFilterBar
+          fields={[
+            {
+              key: "search",
+              type: "search",
+              placeholder: "Search products...",
+            },
+            {
+              key: "branchFilter",
+              type: "select",
+              label: "Branch",
+              emptyOption: "All branches",
+              options: branches.map((branch) => ({
+                value: branch.id,
+                label: branch.name,
+              })),
+            },
+            {
+              key: "categoryFilter",
+              type: "select",
+              label: "Category",
+              emptyOption: "All categories",
+              options: [
+                { value: "Medical", label: "Medical" },
+                { value: "Fancy", label: "Fancy" },
+              ],
+            },
+            {
+              key: "stockFilter",
+              type: "select",
+              label: "Stock level",
+              emptyOption: "All stock",
+              options: [
+                { value: "low", label: "Low stock (10 or less)" },
+                { value: "available", label: "In stock (more than 10)" },
+              ],
+            },
+          ]}
+          values={{ search, branchFilter, categoryFilter, stockFilter }}
+          onChange={(key, value) => {
+            if (key === "search") setSearch(value);
+            if (key === "branchFilter") setBranchFilter(value);
+            if (key === "categoryFilter") setCategoryFilter(value);
+            if (key === "stockFilter") setStockFilter(value);
+          }}
+          onClear={() => {
+            setSearch("");
+            setBranchFilter("");
+            setCategoryFilter("");
+            setStockFilter("");
+          }}
+        />
         {showAdd && (
           <form
             onSubmit={addProduct}
@@ -561,7 +575,7 @@ export default function AdminProductsPage() {
               </tr>
             </thead>
             <tbody>
-              {matchingProducts.map((product) => (
+              {pagedProducts.map((product) => (
                 <tr
                   key={product.id}
                   className="border-t border-emerald-100 dark:border-slate-800"
@@ -631,6 +645,7 @@ export default function AdminProductsPage() {
             </tbody>
           </table>
         </div>
+        {matchingProducts.length > 0 && pagination}
         {(message || error) && (
           <p
             className={`rounded-xl p-3 text-sm ${error ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"}`}

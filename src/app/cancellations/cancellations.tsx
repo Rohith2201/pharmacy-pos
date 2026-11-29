@@ -17,13 +17,13 @@ import {
   FileX2,
   User,
   Calendar,
-  Filter,
   RefreshCw,
   Lock,
 } from "lucide-react";
 import { Branch, inr, Profile } from "@/components/shared";
 import { createSupabaseBrowserClient } from "@/lib/supabase";
 import { useRecordsPagination } from "@/components/records-pagination";
+import { RecordsFilterBar } from "@/components/records-filter-bar";
 
 type CancelledInvoice = {
   id: string;
@@ -189,7 +189,8 @@ export function CancellationsPanel({
       (!branchFilter || r.store_id === branchFilter)
     );
   });
-  const { pageItems: pagedRecords, pagination } = useRecordsPagination(filtered);
+  const { pageItems: pagedRecords, pagination } =
+    useRecordsPagination(filtered);
 
   // Role guard — billing staff cannot see this page.
   if (profile && profile.role === "billing") {
@@ -319,61 +320,51 @@ export function CancellationsPanel({
         </div>
       </div>
 
-      {/* Filters */}
-      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-100  p-4 dark:border-slate-700 dark:bg-slate-900">
-        <Filter size={15} className="shrink-0 text-slate-400" />
-        <input
-          type="date"
-          value={fromDate}
-          onChange={(e) => setFromDate(e.target.value)}
-          className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-          aria-label="From date"
-        />
-        <span className="text-xs text-slate-400">to</span>
-        <input
-          type="date"
-          value={toDate}
-          onChange={(e) => setToDate(e.target.value)}
-          className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-          aria-label="To date"
-        />
-        <input
-          type="search"
-          placeholder="Search reason…"
-          value={reasonSearch}
-          onChange={(e) => setReasonSearch(e.target.value)}
-          className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-          aria-label="Filter by reason"
-        />
-        {(isAdmin || branches.length > 1) && (
-          <select
-            value={branchFilter}
-            onChange={(e) => setBranchFilter(e.target.value)}
-            className="rounded-lg border border-slate-200 bg-slate-50 w-30 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-            aria-label="Filter by branch"
-          >
-            <option value="">All branches</option>
-            {branches.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.name}
-              </option>
-            ))}
-          </select>
-        )}
-        {(fromDate || toDate || reasonSearch || branchFilter) && (
-          <button
-            onClick={() => {
-              setFromDate("");
-              setToDate("");
-              setReasonSearch("");
-              setBranchFilter("");
-            }}
-            className="ml-auto rounded-lg px-3 py-1.5 text-xs text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
-          >
-            Clear filters
-          </button>
-        )}
-      </div>
+      <RecordsFilterBar
+        fields={[
+          {
+            key: "reasonSearch",
+            type: "search",
+            label: "Filter by reason",
+            placeholder: "Search reason...",
+          },
+
+          {
+            key: "fromDate",
+            type: "date",
+            label: "From date",
+            maxKey: "toDate",
+          },
+          { key: "toDate", type: "date", label: "To date", minKey: "fromDate" },
+          ...(isAdmin || branches.length > 1
+            ? [
+                {
+                  key: "branchFilter",
+                  type: "select" as const,
+                  label: "Branch",
+                  emptyOption: "All branches",
+                  options: branches.map((branch) => ({
+                    value: branch.id,
+                    label: branch.name,
+                  })),
+                },
+              ]
+            : []),
+        ]}
+        values={{ fromDate, toDate, reasonSearch, branchFilter }}
+        onChange={(key, value) => {
+          if (key === "fromDate") setFromDate(value);
+          if (key === "toDate") setToDate(value);
+          if (key === "reasonSearch") setReasonSearch(value);
+          if (key === "branchFilter") setBranchFilter(value);
+        }}
+        onClear={() => {
+          setFromDate("");
+          setToDate("");
+          setReasonSearch("");
+          setBranchFilter("");
+        }}
+      />
 
       {/* Charts row */}
       {!loading && timeData.length > 0 && (

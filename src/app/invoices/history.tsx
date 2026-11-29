@@ -7,6 +7,7 @@ import { Invoice, InvoiceItem, inr } from "@/components/shared";
 import { createSupabaseBrowserClient } from "@/lib/supabase";
 import { SalesReturnModal } from "@/components/sales-return-modal";
 import { useRecordsPagination } from "@/components/records-pagination";
+import { RecordsFilterBar } from "@/components/records-filter-bar";
 
 export function History({
   invoices,
@@ -92,9 +93,11 @@ export function History({
         ? (window.localStorage.getItem(
             `sreerama_paper_format_${invoice.store_id || activeStoreId || ""}`,
           ) as "a5" | "a4" | "thermal" | null) ||
-          (window.localStorage.getItem(
-            "sreerama_paper_format",
-          ) as "a5" | "a4" | "thermal" | null)
+          (window.localStorage.getItem("sreerama_paper_format") as
+            | "a5"
+            | "a4"
+            | "thermal"
+            | null)
         : null;
     const effectiveFormat = settings?.paper_format || savedFormat || "a5";
     const isThermal = effectiveFormat === "thermal";
@@ -123,7 +126,9 @@ export function History({
       pdf.setFontSize(8);
       pdf.setFont("helvetica", "bold");
       pdf.text(
-        invoice.store_name ? `Branch: ${invoice.store_name}` : "Branch: Main Store",
+        invoice.store_name
+          ? `Branch: ${invoice.store_name}`
+          : "Branch: Main Store",
         40,
         y,
         { align: "center" },
@@ -156,7 +161,9 @@ export function History({
       // 5. Header Title
       pdf.setFont("helvetica", "bold");
       pdf.setFontSize(8.5);
-      pdf.text(settings?.invoice_title || "TAX INVOICE", 40, y, { align: "center" });
+      pdf.text(settings?.invoice_title || "TAX INVOICE", 40, y, {
+        align: "center",
+      });
       y += 3.8;
 
       // Divider
@@ -169,13 +176,24 @@ export function History({
       pdf.setFont("helvetica", "normal");
       pdf.setFontSize(6.8);
       pdf.text(`Invoice: ${invoice.invoice_no}`, left, y);
-      pdf.text(new Date(invoice.created_at).toLocaleDateString("en-IN"), right, y, {
-        align: "right",
-      });
+      pdf.text(
+        new Date(invoice.created_at).toLocaleDateString("en-IN"),
+        right,
+        y,
+        {
+          align: "right",
+        },
+      );
       y += 3.5;
 
-      pdf.text(`Customer: ${invoice.customer_name || "Walk-in Customer"}`, left, y);
-      pdf.text(`Payment: ${invoice.payment_mode}`, right, y, { align: "right" });
+      pdf.text(
+        `Customer: ${invoice.customer_name || "Walk-in Customer"}`,
+        left,
+        y,
+      );
+      pdf.text(`Payment: ${invoice.payment_mode}`, right, y, {
+        align: "right",
+      });
       y += 3.5;
 
       if (settings?.show_prescription_info !== false && invoice.prescribed_by) {
@@ -183,7 +201,10 @@ export function History({
         y += 3.5;
       }
       if (settings?.show_prescription_info !== false && invoice.address) {
-        const addrLines = pdf.splitTextToSize(`Address: ${invoice.address}`, 68);
+        const addrLines = pdf.splitTextToSize(
+          `Address: ${invoice.address}`,
+          68,
+        );
         pdf.text(addrLines, left, y);
         y += addrLines.length * 3.2;
       }
@@ -235,7 +256,11 @@ export function History({
       y += 3.8;
 
       if (discount > 0) {
-        pdf.text(`Discount (${Number(invoice.discount_percent).toFixed(1)}%):`, left, y);
+        pdf.text(
+          `Discount (${Number(invoice.discount_percent).toFixed(1)}%):`,
+          left,
+          y,
+        );
         pdf.text(`- ${inr(discount)}`, right, y, { align: "right" });
         y += 3.8;
       }
@@ -258,7 +283,8 @@ export function History({
       const footerLines = pdf.splitTextToSize(
         invoice.status === "cancelled"
           ? "CANCELLED INVOICE"
-          : settings?.invoice_footer || "Thank you for shopping with us! Get well soon.",
+          : settings?.invoice_footer ||
+              "Thank you for shopping with us! Get well soon.",
         70,
       );
       pdf.text(footerLines, 40, y, { align: "center" });
@@ -267,9 +293,14 @@ export function History({
       if (settings?.show_signatory !== false) {
         pdf.setFont("helvetica", "normal");
         pdf.setFontSize(6.5);
-        pdf.text(settings?.signatory_label || "Authorized Signatory", right, y, {
-          align: "right",
-        });
+        pdf.text(
+          settings?.signatory_label || "Authorized Signatory",
+          right,
+          y,
+          {
+            align: "right",
+          },
+        );
       }
 
       pdf.save(`${invoice.invoice_no}.pdf`);
@@ -300,7 +331,9 @@ export function History({
     pdf.setFontSize(8.5);
     pdf.setFont("helvetica", "bold");
     pdf.text(
-      invoice.store_name ? `Branch: ${invoice.store_name}` : "Branch: Main Store",
+      invoice.store_name
+        ? `Branch: ${invoice.store_name}`
+        : "Branch: Main Store",
       15,
       y + 11.5,
     );
@@ -322,7 +355,9 @@ export function History({
       });
     pdf.setFont("helvetica", "bold");
     pdf.setFontSize(9);
-    pdf.text(settings?.invoice_title || "TAX INVOICE", right - 5, y + 19, { align: "right" });
+    pdf.text(settings?.invoice_title || "TAX INVOICE", right - 5, y + 19, {
+      align: "right",
+    });
     pdf.setFontSize(10);
     pdf.setFont("helvetica", "normal");
     pdf.setTextColor(0, 0, 0);
@@ -359,7 +394,10 @@ export function History({
     y = detailsBottom + 6;
 
     // Calculate dynamic column layout for A4 vs A5
-    const totalQty = items.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0);
+    const totalQty = items.reduce(
+      (sum, item) => sum + (Number(item.quantity) || 0),
+      0,
+    );
     const colSNo = left + (isA4 ? 4 : 3);
     const colProduct = left + (isA4 ? 12 : 9);
     const productWidth = isA4 ? 70 : 48;
@@ -419,11 +457,15 @@ export function History({
       pdf.text(inr(Number(item.price)), colRate, y + 2, { align: "right" });
 
       // GST
-      pdf.text(`${Number(item.gst_rate).toFixed(0)}%`, colGst, y + 2, { align: "right" });
+      pdf.text(`${Number(item.gst_rate).toFixed(0)}%`, colGst, y + 2, {
+        align: "right",
+      });
 
       // Amount
       pdf.setFont("helvetica", "bold");
-      pdf.text(inr(Number(item.line_total)), colAmount, y + 2, { align: "right" });
+      pdf.text(inr(Number(item.line_total)), colAmount, y + 2, {
+        align: "right",
+      });
       pdf.setFont("helvetica", "normal");
 
       const rowHeight = Math.max(isA4 ? 10 : 8.5, itemLines.length * 4.2 + 2);
@@ -553,60 +595,60 @@ export function History({
         <p className="text-sm text-slate-500">Live transaction list</p>
         <h1 className="text-2xl font-bold">Invoice history</h1>
       </div>
-      <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-white/70 p-2 dark:bg-slate-900/60">
-        <input
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search invoice or customer..."
-          className="min-w-52 flex-1 rounded-xl bg-slate-100 px-4 py-2.5 dark:bg-slate-800"
-        />
-        <select
-          aria-label="Filter by payment mode"
-          value={paymentFilter}
-          onChange={(e) => setPaymentFilter(e.target.value)}
-          className="rounded-xl bg-slate-100 px-3 py-2.5 text-sm dark:bg-slate-800"
-        >
-          <option value="">All payments</option>
-          {Array.from(
-            new Set(invoices.map((invoice) => invoice.payment_mode)),
-          ).map((mode) => (
-            <option key={mode} value={mode}>
-              {mode}
-            </option>
-          ))}
-        </select>
-        <select
-          aria-label="Filter by invoice status"
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          className="rounded-xl bg-slate-100 px-3 py-2.5 text-sm dark:bg-slate-800"
-        >
-          <option value="">All statuses</option>
-          {Array.from(new Set(invoices.map((invoice) => invoice.status))).map(
-            (status) => (
-              <option key={status} value={status}>
-                {status}
-              </option>
-            ),
-          )}
-        </select>
-        <input
-          aria-label="Invoices from date"
-          type="date"
-          value={fromDate}
-          max={toDate || undefined}
-          onChange={(e) => setFromDate(e.target.value)}
-          className="rounded-xl bg-slate-100 px-3 py-2.5 text-sm dark:bg-slate-800"
-        />
-        <input
-          aria-label="Invoices to date"
-          type="date"
-          value={toDate}
-          min={fromDate || undefined}
-          onChange={(e) => setToDate(e.target.value)}
-          className="rounded-xl bg-slate-100 px-3 py-2.5 text-sm dark:bg-slate-800"
-        />
-      </div>
+      <RecordsFilterBar
+        fields={[
+          {
+            key: "search",
+            type: "search",
+            placeholder: "Search invoice or customer...",
+          },
+          {
+            key: "paymentFilter",
+            type: "select",
+            label: "Payment mode",
+            emptyOption: "All payments",
+            options: Array.from(
+              new Set(invoices.map((invoice) => invoice.payment_mode)),
+            ).map((mode) => ({ value: mode, label: mode })),
+          },
+          {
+            key: "statusFilter",
+            type: "select",
+            label: "Invoice status",
+            emptyOption: "All statuses",
+            options: Array.from(
+              new Set(invoices.map((invoice) => invoice.status)),
+            ).map((status) => ({ value: status, label: status })),
+          },
+          {
+            key: "fromDate",
+            type: "date",
+            label: "Invoices from date",
+            maxKey: "toDate",
+          },
+          {
+            key: "toDate",
+            type: "date",
+            label: "Invoices to date",
+            minKey: "fromDate",
+          },
+        ]}
+        values={{ search, paymentFilter, statusFilter, fromDate, toDate }}
+        onChange={(key, value) => {
+          if (key === "search") setSearch(value);
+          if (key === "paymentFilter") setPaymentFilter(value);
+          if (key === "statusFilter") setStatusFilter(value);
+          if (key === "fromDate") setFromDate(value);
+          if (key === "toDate") setToDate(value);
+        }}
+        onClear={() => {
+          setSearch("");
+          setPaymentFilter("");
+          setStatusFilter("");
+          setFromDate("");
+          setToDate("");
+        }}
+      />
       <div className="overflow-auto rounded-2xl border bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <table className="w-full text-left text-sm">
           <thead className="bg-slate-50 text-xs uppercase text-slate-500 dark:bg-slate-800/50">
@@ -655,16 +697,16 @@ export function History({
                     <Download size={16} />
                   </button>
                   {i.status === "active" &&
-                  (!allBranches || i.store_id === activeStoreId) && (
-                    <button
-                      aria-label={`Return items from ${i.invoice_no}`}
-                      title="Sales Return / Credit Note"
-                      onClick={() => setReturnInvoice(i)}
-                      className="rounded-lg p-2 text-rose-600 hover:bg-rose-50"
-                    >
-                      <RotateCcw size={16} />
-                    </button>
-                  )}
+                    (!allBranches || i.store_id === activeStoreId) && (
+                      <button
+                        aria-label={`Return items from ${i.invoice_no}`}
+                        title="Sales Return / Credit Note"
+                        onClick={() => setReturnInvoice(i)}
+                        className="rounded-lg p-2 text-rose-600 hover:bg-rose-50"
+                      >
+                        <RotateCcw size={16} />
+                      </button>
+                    )}
                   {i.status === "active" &&
                   (!allBranches || i.store_id === activeStoreId) ? (
                     <button
@@ -739,7 +781,9 @@ export function History({
                           {item.product_name}
                         </p>
                         {item.hsn_code && (
-                          <p className="text-xs text-slate-400">HSN: {item.hsn_code}</p>
+                          <p className="text-xs text-slate-400">
+                            HSN: {item.hsn_code}
+                          </p>
                         )}
                       </td>
                       <td className="px-3 py-3 text-xs text-slate-500">
@@ -761,11 +805,18 @@ export function History({
                 </tbody>
                 <tfoot className="border-t bg-slate-50 text-xs dark:bg-slate-800/60">
                   <tr>
-                    <td colSpan={3} className="px-3 py-2.5 font-medium text-slate-500">
+                    <td
+                      colSpan={3}
+                      className="px-3 py-2.5 font-medium text-slate-500"
+                    >
                       Total: {selected.items.length} items
                     </td>
                     <td className="px-3 py-2.5 text-center font-bold text-blue-600 dark:text-blue-400">
-                      {selected.items.reduce((s, i) => s + (Number(i.quantity) || 0), 0)} units
+                      {selected.items.reduce(
+                        (s, i) => s + (Number(i.quantity) || 0),
+                        0,
+                      )}{" "}
+                      units
                     </td>
                     <td className="px-3 py-2.5 text-right font-medium text-slate-500">
                       Grand Total:

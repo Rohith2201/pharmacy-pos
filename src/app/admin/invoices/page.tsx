@@ -8,6 +8,7 @@ import { AdminOnly } from "@/app/admin/admin-access";
 import { inr } from "@/components/shared";
 import { SalesReturnModal } from "@/components/sales-return-modal";
 import { useRecordsPagination } from "@/components/records-pagination";
+import { RecordsFilterBar } from "@/components/records-filter-bar";
 
 export default function AdminInvoicesPage() {
   const { client, profile } = useApp();
@@ -101,7 +102,8 @@ export default function AdminInvoicesPage() {
       invoices.map((invoice) => [invoice.store_id, invoice.store_name]),
     ).entries(),
   ];
-  const { pageItems: pagedInvoices, pagination } = useRecordsPagination(visibleInvoices);
+  const { pageItems: pagedInvoices, pagination } =
+    useRecordsPagination(visibleInvoices);
 
   function downloadPdf(
     rows: Array<{
@@ -619,80 +621,80 @@ export default function AdminInvoicesPage() {
             </p>
             <h1 className="mt-1 text-2xl font-bold">Invoice supervision</h1>
           </div>
-          <div className="flex flex-wrap items-center gap-2 rounded-2xl p-2 dark:bg-slate-900/60">
-            <input
-              aria-label="Search invoices"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search invoice, customer, or branch..."
-              className="min-w-48 flex-1 rounded-xl bg-slate-100 px-4 py-2.5 text-sm dark:bg-slate-800"
-            />
-            <label className="text-xs text-slate-500">
-              From
-              <input
-                aria-label="From date"
-                type="date"
-                value={fromDate}
-                max={toDate || undefined}
-                onChange={(event) => setFromDate(event.target.value)}
-                className="mt-1 block rounded-xl bg-slate-100 px-3 py-2 text-sm dark:bg-slate-800"
-              />
-            </label>
-            <label className="text-xs text-slate-500">
-              To
-              <input
-                aria-label="To date"
-                type="date"
-                value={toDate}
-                min={fromDate || undefined}
-                onChange={(event) => setToDate(event.target.value)}
-                className="mt-1 block rounded-xl bg-slate-100 px-3 py-2 text-sm dark:bg-slate-800"
-              />
-            </label>
-            <select
-              aria-label="Filter invoices by branch"
-              value={branchFilter}
-              onChange={(event) => setBranchFilter(event.target.value)}
-              className="rounded-xl bg-slate-100 px-3 py-2.5 text-sm dark:bg-slate-800"
-            >
-              <option value="">All branches</option>
-              {invoiceBranches.map(([id, name]) => (
-                <option key={id} value={id}>
-                  {name}
-                </option>
-              ))}
-            </select>
-            <select
-              aria-label="Filter invoices by payment"
-              value={paymentFilter}
-              onChange={(event) => setPaymentFilter(event.target.value)}
-              className="rounded-xl bg-slate-100 px-3 py-2.5 text-sm dark:bg-slate-800"
-            >
-              <option value="">All payments</option>
-              {Array.from(
-                new Set(invoices.map((invoice) => invoice.payment_mode)),
-              ).map((mode) => (
-                <option key={mode} value={mode}>
-                  {mode}
-                </option>
-              ))}
-            </select>
-            <select
-              aria-label="Filter invoices by status"
-              value={statusFilter}
-              onChange={(event) => setStatusFilter(event.target.value)}
-              className="rounded-xl bg-slate-100 px-3 py-2.5 text-sm dark:bg-slate-800"
-            >
-              <option value="">All statuses</option>
-              {Array.from(
-                new Set(invoices.map((invoice) => invoice.status)),
-              ).map((status) => (
-                <option key={status} value={status}>
-                  {status}
-                </option>
-              ))}
-            </select>
-          </div>
+          <RecordsFilterBar
+            fields={[
+              {
+                key: "search",
+                type: "search",
+                label: "Search invoices",
+                placeholder: "Search invoice, customer, or branch...",
+              },
+              {
+                key: "fromDate",
+                type: "date",
+                label: "From date",
+                maxKey: "toDate",
+              },
+              {
+                key: "toDate",
+                type: "date",
+                label: "To date",
+                minKey: "fromDate",
+              },
+              {
+                key: "branchFilter",
+                type: "select",
+                label: "Branch",
+                emptyOption: "All branches",
+                options: invoiceBranches.map(([id, name]) => ({
+                  value: id,
+                  label: name,
+                })),
+              },
+              {
+                key: "paymentFilter",
+                type: "select",
+                label: "Payment mode",
+                emptyOption: "All payments",
+                options: Array.from(
+                  new Set(invoices.map((invoice) => invoice.payment_mode)),
+                ).map((mode) => ({ value: mode, label: mode })),
+              },
+              {
+                key: "statusFilter",
+                type: "select",
+                label: "Invoice status",
+                emptyOption: "All statuses",
+                options: Array.from(
+                  new Set(invoices.map((invoice) => invoice.status)),
+                ).map((status) => ({ value: status, label: status })),
+              },
+            ]}
+            values={{
+              search,
+              fromDate,
+              toDate,
+              branchFilter,
+              paymentFilter,
+              statusFilter,
+            }}
+            onChange={(key, value) => {
+              if (key === "search") setSearch(value);
+              if (key === "fromDate") setFromDate(value);
+              if (key === "toDate") setToDate(value);
+              if (key === "branchFilter") setBranchFilter(value);
+              if (key === "paymentFilter") setPaymentFilter(value);
+              if (key === "statusFilter") setStatusFilter(value);
+            }}
+            onClear={() => {
+              setSearch("");
+              setFromDate(monthStart.toISOString().slice(0, 10));
+              setToDate(today);
+              setBranchFilter("");
+              setPaymentFilter("");
+              setStatusFilter("");
+            }}
+          />
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white/70 p-3 dark:bg-slate-900/60">
           <div>

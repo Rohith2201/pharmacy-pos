@@ -1,10 +1,10 @@
 "use client";
 
 import { FormEvent, useState } from "react";
-import { Search } from "lucide-react";
 import { useApp } from "@/components/app-provider";
 import { inr } from "@/components/shared";
 import { useRecordsPagination } from "@/components/records-pagination";
+import { RecordsFilterBar } from "@/components/records-filter-bar";
 
 type Invoice = {
   id: string;
@@ -32,7 +32,8 @@ export default function CustomerHistoryPage() {
   const [searched, setSearched] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  const { pageItems: pagedInvoices, pagination } = useRecordsPagination(invoices);
+  const { pageItems: pagedInvoices, pagination } =
+    useRecordsPagination(invoices);
 
   async function search(event: FormEvent) {
     event.preventDefault();
@@ -112,25 +113,30 @@ export default function CustomerHistoryPage() {
             : "Search by customer name or phone number in the active branch."}
         </p>
       </div>
-      <form
+      <RecordsFilterBar
+        fields={[
+          {
+            key: "term",
+            type: "search",
+            label: "Customer name or phone number",
+            placeholder: "Customer name or phone number",
+            required: true,
+          },
+        ]}
+        values={{ term }}
+        onChange={(_, value) => setTerm(value)}
         onSubmit={search}
-        className="flex w-full max-w-xl flex-col gap-2 rounded-2xl p-4 sm:flex-row dark:border-slate-800 dark:bg-slate-900"
-      >
-        <input
-          required
-          value={term}
-          onChange={(e) => setTerm(e.target.value)}
-          placeholder="Customer name or phone number"
-          className="min-w-0 flex-1 rounded-lg border p-2.5 dark:border-slate-700 dark:bg-slate-800"
-        />
-        <button
-          disabled={loading}
-          className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 font-semibold text-white disabled:opacity-60"
-        >
-          <Search size={17} />
-          {loading ? "Searching…" : "Search"}
-        </button>
-      </form>
+        submitLabel={loading ? "Searching..." : "Search"}
+        submitDisabled={loading}
+        onClear={() => {
+          setTerm("");
+          setInvoices([]);
+          setItems({});
+          setSearched(false);
+          setError("");
+        }}
+        className="w-full max-w-xl flex-nowrap"
+      />
       {error && (
         <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>
       )}

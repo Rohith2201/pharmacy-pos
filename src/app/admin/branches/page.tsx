@@ -5,6 +5,8 @@ import { Building2, ExternalLink } from "lucide-react";
 import { useState } from "react";
 import { useApp } from "@/components/app-provider";
 import { AdminOnly } from "@/app/admin/admin-access";
+import { useRecordsPagination } from "@/components/records-pagination";
+import { RecordsFilterBar } from "@/components/records-filter-bar";
 
 export default function AdminBranchesPage() {
   const { branches } = useApp();
@@ -12,6 +14,8 @@ export default function AdminBranchesPage() {
   const filteredBranches = branches.filter((branch) =>
     branch.name.toLowerCase().includes(search.toLowerCase()),
   );
+  const { pageItems: pagedBranches, pagination } =
+    useRecordsPagination(filteredBranches);
 
   return (
     <AdminOnly>
@@ -22,17 +26,20 @@ export default function AdminBranchesPage() {
           </p>
           <h1 className="mt-1 text-2xl font-bold">Branches</h1>
         </div>
-        <div className="rounded-2xl bg-white/70 p-2 dark:bg-slate-900/60">
-          <input
-            aria-label="Search branches"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search branches..."
-            className="w-full rounded-xl bg-slate-100 px-4 py-2.5 text-sm dark:bg-slate-800"
-          />
-        </div>
+        <RecordsFilterBar
+          fields={[
+            {
+              key: "search",
+              type: "search",
+              placeholder: "Search branches...",
+            },
+          ]}
+          values={{ search }}
+          onChange={(_, value) => setSearch(value)}
+          onClear={() => setSearch("")}
+        />
         <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-          {filteredBranches.map((branch) => (
+          {pagedBranches.map((branch) => (
             <Link
               href={`/admin/branch/${branch.id}`}
               key={branch.id}
@@ -56,6 +63,7 @@ export default function AdminBranchesPage() {
             </p>
           )}
         </div>
+        {filteredBranches.length > 0 && pagination}
       </div>
     </AdminOnly>
   );

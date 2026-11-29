@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { useApp } from "@/components/app-provider";
+import { useRecordsPagination } from "@/components/records-pagination";
+import { RecordsFilterBar } from "@/components/records-filter-bar";
 
 type StaffMember = {
   user_id: string;
@@ -46,6 +48,8 @@ export default function TeamPage() {
         .toLowerCase()
         .includes(search.toLowerCase()),
   );
+  const { pageItems: pagedStaff, pagination } =
+    useRecordsPagination(visibleStaff);
 
   if (profile?.role !== "owner")
     return (
@@ -60,28 +64,34 @@ export default function TeamPage() {
         <p className="text-sm text-slate-500">Staff across your branches</p>
         <h1 className="mt-1 text-2xl font-bold">Team</h1>
       </div>
-      <div className="flex flex-wrap gap-2 rounded-2xl bg-white/70 p-2 dark:bg-slate-900/60">
-        <input
-          aria-label="Search staff"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          placeholder="Search name, branch, or contact details..."
-          className="min-w-48 flex-1 rounded-xl bg-slate-100 px-4 py-2.5 text-sm dark:bg-slate-800"
-        />
-        <select
-          aria-label="Filter staff by branch"
-          value={branchFilter}
-          onChange={(event) => setBranchFilter(event.target.value)}
-          className="rounded-xl bg-slate-100 px-3 py-2.5 text-sm dark:bg-slate-800"
-        >
-          <option value="">All branches</option>
-          {branches.map((branch) => (
-            <option key={branch.id} value={branch.id}>
-              {branch.name}
-            </option>
-          ))}
-        </select>
-      </div>
+      <RecordsFilterBar
+        fields={[
+          {
+            key: "search",
+            type: "search",
+            placeholder: "Search name, branch, or contact details...",
+          },
+          {
+            key: "branchFilter",
+            type: "select",
+            label: "Branch",
+            emptyOption: "All branches",
+            options: branches.map((branch) => ({
+              value: branch.id,
+              label: branch.name,
+            })),
+          },
+        ]}
+        values={{ search, branchFilter }}
+        onChange={(key, value) => {
+          if (key === "search") setSearch(value);
+          if (key === "branchFilter") setBranchFilter(value);
+        }}
+        onClear={() => {
+          setSearch("");
+          setBranchFilter("");
+        }}
+      />
       {error && (
         <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>
       )}
@@ -97,7 +107,7 @@ export default function TeamPage() {
             </tr>
           </thead>
           <tbody>
-            {visibleStaff.map((member) => (
+            {pagedStaff.map((member) => (
               <tr
                 key={member.user_id}
                 className="border-t align-top dark:border-slate-800"
@@ -140,6 +150,7 @@ export default function TeamPage() {
           </tbody>
         </table>
       </div>
+      {!loading && visibleStaff.length > 0 && pagination}
     </div>
   );
 }

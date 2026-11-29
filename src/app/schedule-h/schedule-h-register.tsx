@@ -5,10 +5,7 @@ import {
   ShieldCheck,
   Download,
   FileSpreadsheet,
-  Calendar,
-  Building2,
   RefreshCw,
-  Search,
   Pill,
   Lock,
   Stethoscope,
@@ -17,6 +14,7 @@ import {
 } from "lucide-react";
 import { jsPDF } from "jspdf";
 import { useRecordsPagination } from "@/components/records-pagination";
+import { RecordsFilterBar } from "@/components/records-filter-bar";
 import * as XLSX from "xlsx";
 import { Branch, Profile } from "@/components/shared";
 import { createSupabaseBrowserClient } from "@/lib/supabase";
@@ -270,7 +268,8 @@ export function ScheduleHRegisterPanel({
     }
     return true;
   });
-  const { pageItems: pagedEntries, pagination } = useRecordsPagination(filtered);
+  const { pageItems: pagedEntries, pagination } =
+    useRecordsPagination(filtered);
 
   // Role guard
   if (profile && profile.role !== "owner" && profile.role !== "admin") {
@@ -641,94 +640,68 @@ export function ScheduleHRegisterPanel({
         </div>
       </div>
 
-      {/* Filter Bar */}
-      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 p-4 dark:border-slate-800 dark:bg-slate-900">
-        {/* Schedule Filter Pills */}
-        <div className="flex items-center rounded-xl border border-slate-200 bg-slate-50 p-1 dark:border-slate-700 dark:bg-slate-800">
-          <button
-            onClick={() => setScheduleFilter("ALL")}
-            className={`rounded-lg px-3 py-1 text-xs font-medium transition ${
-              scheduleFilter === "ALL"
-                ? "bg-white text-slate-800 shadow-xs dark:bg-slate-900 dark:text-slate-100"
-                : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
-            }`}
-          >
-            All Schedules
-          </button>
-          <button
-            onClick={() => setScheduleFilter("H1")}
-            className={`rounded-lg px-3 py-1 text-xs font-medium transition ${
-              scheduleFilter === "H1"
-                ? "bg-rose-500 text-white shadow-xs"
-                : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
-            }`}
-          >
-            Schedule H1 Only
-          </button>
-          <button
-            onClick={() => setScheduleFilter("H")}
-            className={`rounded-lg px-3 py-1 text-xs font-medium transition ${
-              scheduleFilter === "H"
-                ? "bg-blue-600 text-white shadow-xs"
-                : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
-            }`}
-          >
-            Schedule H Only
-          </button>
-        </div>
-
-        {/* Search */}
-        <div className="relative min-w-[200px] flex-1 sm:flex-initial">
-          <Search
-            size={14}
-            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-          />
-          <input
-            type="search"
-            placeholder="Search patient, doctor, medicine, batch…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full rounded-xl border border-slate-200 bg-slate-50 py-1.5 pl-8 pr-3 text-xs focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800"
-          />
-        </div>
-
-        {/* Date Filter */}
-        <div className="flex items-center gap-2">
-          <Calendar size={13} className="text-slate-400" />
-          <input
-            type="date"
-            value={fromDate}
-            onChange={(e) => setFromDate(e.target.value)}
-            className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-          />
-          <span className="text-xs text-slate-400">to</span>
-          <input
-            type="date"
-            value={toDate}
-            onChange={(e) => setToDate(e.target.value)}
-            className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-          />
-        </div>
-
-        {/* Branch Filter */}
-        {(isAdmin || (branches.length > 1 && allBranches)) && (
-          <div className="flex items-center gap-2">
-            <Building2 size={13} className="text-slate-400" />
-            <select
-              value={branchFilter}
-              onChange={(e) => setBranchFilter(e.target.value)}
-              className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-            >
-              <option value="">All branches</option>
-              {branches.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
-      </div>
+      <RecordsFilterBar
+        fields={[
+          {
+            key: "scheduleFilter",
+            type: "select",
+            label: "Schedule",
+            emptyOption: "All schedules",
+            options: [
+              { value: "H1", label: "Schedule H1 only" },
+              { value: "H", label: "Schedule H only" },
+            ],
+          },
+          {
+            key: "search",
+            type: "search",
+            placeholder: "Search patient, doctor, medicine, batch...",
+          },
+          {
+            key: "fromDate",
+            type: "date",
+            label: "From date",
+            maxKey: "toDate",
+          },
+          { key: "toDate", type: "date", label: "To date", minKey: "fromDate" },
+          ...(isAdmin || (branches.length > 1 && allBranches)
+            ? [
+                {
+                  key: "branchFilter",
+                  type: "select" as const,
+                  label: "Branch",
+                  emptyOption: "All branches",
+                  options: branches.map((branch) => ({
+                    value: branch.id,
+                    label: branch.name,
+                  })),
+                },
+              ]
+            : []),
+        ]}
+        values={{
+          scheduleFilter: scheduleFilter === "ALL" ? "" : scheduleFilter,
+          search,
+          fromDate,
+          toDate,
+          branchFilter,
+        }}
+        onChange={(key, value) => {
+          if (key === "scheduleFilter")
+            setScheduleFilter((value || "ALL") as typeof scheduleFilter);
+          if (key === "search") setSearch(value);
+          if (key === "fromDate") setFromDate(value);
+          if (key === "toDate") setToDate(value);
+          if (key === "branchFilter") setBranchFilter(value);
+        }}
+        onClear={() => {
+          setScheduleFilter("ALL");
+          setSearch("");
+          setFromDate("");
+          setToDate("");
+          setBranchFilter("");
+        }}
+      />
 
       {/* Main Register Table */}
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">

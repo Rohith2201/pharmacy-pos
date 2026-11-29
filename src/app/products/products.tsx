@@ -1,19 +1,13 @@
 "use client";
 
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
-import {
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  Pencil,
-  Plus,
-  Search,
-  Trash2,
-} from "lucide-react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase";
 import { Product, inr } from "@/components/shared";
 import { BarcodeScanner } from "@/components/barcode-scanner";
 import { ProductLabelScanner } from "@/components/product-label-scanner";
+import { useRecordsPagination } from "@/components/records-pagination";
+import { RecordsFilterBar } from "@/components/records-filter-bar";
 
 export function Products({
   products,
@@ -60,8 +54,6 @@ export function Products({
   const [price, setPrice] = useState("");
   const [stock, setStock] = useState("");
   const [targetStoreId, setTargetStoreId] = useState(storeId || "");
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
   const handleLabelDetected = useCallback(
     (result: {
       batch?: string;
@@ -97,12 +89,7 @@ export function Products({
         (stockFilter === "low" ? p.stock <= 10 : p.stock > 10)) &&
       (!allBranches || !branchFilter || p.store_id === branchFilter),
   );
-  const pageCount = Math.max(1, Math.ceil(list.length / pageSize));
-  const currentPage = Math.min(page, pageCount);
-  const visibleProducts = list.slice(
-    (currentPage - 1) * pageSize,
-    currentPage * pageSize,
-  );
+  const { pageItems: visibleProducts, pagination } = useRecordsPagination(list);
   async function add(e: FormEvent) {
     e.preventDefault();
     if (!client) return;
@@ -290,7 +277,9 @@ export function Products({
           {category === "Medical" && (
             <select
               value={scheduleType}
-              onChange={(e) => setScheduleType(e.target.value as "H1" | "H" | "")}
+              onChange={(e) =>
+                setScheduleType(e.target.value as "H1" | "H" | "")
+              }
               className="h-11 rounded-lg border px-3 text-xs dark:border-slate-700 dark:bg-slate-800"
               title="Regulatory Drug Schedule"
             >
@@ -488,64 +477,62 @@ export function Products({
           </div>
         </form>
       )}
-      <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-white/70 p-2 dark:bg-slate-900/60">
-        <div className="relative min-w-56 flex-1">
-          <Search className="absolute left-3 top-3 text-slate-400" size={17} />
-          <input
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setPage(1);
-            }}
-            placeholder="Search name or barcode..."
-            className="w-full rounded-xl bg-slate-100 py-2.5 pl-10 dark:bg-slate-800"
-          />
-        </div>
-        <select
-          aria-label="Filter by category"
-          value={categoryFilter}
-          onChange={(e) => {
-            setCategoryFilter(e.target.value);
-            setPage(1);
-          }}
-          className="rounded-xl bg-slate-100 px-3 py-2.5 text-sm dark:bg-slate-800"
-        >
-          <option value="">All categories</option>
-          <option value="Medical">Medical</option>
-          <option value="Fancy">Fancy</option>
-        </select>
-        <select
-          aria-label="Filter by stock"
-          value={stockFilter}
-          onChange={(e) => {
-            setStockFilter(e.target.value);
-            setPage(1);
-          }}
-          className="rounded-xl bg-slate-100 px-3 py-2.5 text-sm dark:bg-slate-800"
-        >
-          <option value="">All stock</option>
-          <option value="low">Low stock (10 or less)</option>
-          <option value="available">In stock (more than 10)</option>
-        </select>
-        {allBranches && (
-          <select
-            aria-label="Filter by branch"
-            value={branchFilter}
-            onChange={(e) => {
-              setBranchFilter(e.target.value);
-              setPage(1);
-            }}
-            className="rounded-xl bg-slate-100 px-3 py-2.5 text-sm dark:bg-slate-800"
-          >
-            <option value="">All branches</option>
-            {branches.map((branch) => (
-              <option key={branch.id} value={branch.id}>
-                {branch.name}
-              </option>
-            ))}
-          </select>
-        )}
-      </div>
+      <RecordsFilterBar
+        fields={[
+          {
+            key: "search",
+            type: "search",
+            placeholder: "Search name, barcode, company, or batch...",
+          },
+          {
+            key: "categoryFilter",
+            type: "select",
+            label: "Category",
+            emptyOption: "All categories",
+            options: [
+              { value: "Medical", label: "Medical" },
+              { value: "Fancy", label: "Fancy" },
+            ],
+          },
+          {
+            key: "stockFilter",
+            type: "select",
+            label: "Stock level",
+            emptyOption: "All stock",
+            options: [
+              { value: "low", label: "Low stock (10 or less)" },
+              { value: "available", label: "In stock (more than 10)" },
+            ],
+          },
+          ...(allBranches
+            ? [
+                {
+                  key: "branchFilter",
+                  type: "select" as const,
+                  label: "Branch",
+                  emptyOption: "All branches",
+                  options: branches.map((branch) => ({
+                    value: branch.id,
+                    label: branch.name,
+                  })),
+                },
+              ]
+            : []),
+        ]}
+        values={{ search, categoryFilter, stockFilter, branchFilter }}
+        onChange={(key, value) => {
+          if (key === "search") setSearch(value);
+          if (key === "categoryFilter") setCategoryFilter(value);
+          if (key === "stockFilter") setStockFilter(value);
+          if (key === "branchFilter") setBranchFilter(value);
+        }}
+        onClear={() => {
+          setSearch("");
+          setCategoryFilter("");
+          setStockFilter("");
+          setBranchFilter("");
+        }}
+      />
       <div className="overflow-auto rounded-2xl border bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <table className="w-full text-left text-sm">
           <thead className="bg-slate-50 text-xs uppercase text-slate-500 dark:bg-slate-800/50">
@@ -637,57 +624,7 @@ export function Products({
           </tbody>
         </table>
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-slate-500">
-        <span>
-          Showing {list.length ? (currentPage - 1) * pageSize + 1 : 0}-
-          {Math.min(currentPage * pageSize, list.length)} of {list.length}{" "}
-          products
-        </span>
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="flex items-center gap-2">
-            Per page
-            <span className="relative">
-              <select
-                value={pageSize}
-                onChange={(e) => {
-                  setPageSize(Number(e.target.value));
-                  setPage(1);
-                }}
-                className="w-16 appearance-none rounded-lg border bg-white py-2 pl-3 pr-7 text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-              >
-                <option value="10">10</option>
-                <option value="50">50</option>
-                <option value="100">100</option>
-              </select>
-              <ChevronDown
-                size={15}
-                className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2"
-              />
-            </span>
-          </label>
-          <button
-            disabled={currentPage === 1}
-            onClick={() => setPage((current) => Math.max(1, current - 1))}
-            className="rounded-lg border p-2 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700"
-            aria-label="Previous products page"
-          >
-            <ChevronLeft size={17} />
-          </button>
-          <span className="min-w-20 text-center">
-            Page {currentPage} of {pageCount}
-          </span>
-          <button
-            disabled={currentPage === pageCount}
-            onClick={() =>
-              setPage((current) => Math.min(pageCount, current + 1))
-            }
-            className="rounded-lg border p-2 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700"
-            aria-label="Next products page"
-          >
-            <ChevronRight size={17} />
-          </button>
-        </div>
-      </div>
+      {pagination}
     </div>
   );
 }

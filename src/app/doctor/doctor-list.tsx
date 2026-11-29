@@ -16,17 +16,15 @@ import {
   TrendingUp,
   Receipt,
   IndianRupee,
-  Calendar,
-  Filter,
   RefreshCw,
-  Search,
   ArrowRight,
   Pill,
   Lock,
-  Building2,
 } from "lucide-react";
 import { Branch, inr, Profile } from "@/components/shared";
 import { createSupabaseBrowserClient } from "@/lib/supabase";
+import { useRecordsPagination } from "@/components/records-pagination";
+import { RecordsFilterBar } from "@/components/records-filter-bar";
 import { doctorToSlug, normalizeDoctorName } from "./doctor-utils";
 
 type RawItem = {
@@ -137,25 +135,6 @@ export function DoctorListPanel({
     };
   }, [fetchData]);
 
-  // Role guard
-  if (profile && profile.role !== "owner" && profile.role !== "admin") {
-    return (
-      <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4 text-center">
-        <div className="grid h-16 w-16 place-items-center rounded-2xl bg-rose-100 dark:bg-rose-950/40">
-          <Lock size={28} className="text-rose-600 dark:text-rose-400" />
-        </div>
-        <div>
-          <p className="text-lg font-semibold text-rose-700 dark:text-rose-300">
-            Access Restricted
-          </p>
-          <p className="mt-1 text-sm text-slate-500">
-            Doctor insights are only available to owners and administrators.
-          </p>
-        </div>
-      </div>
-    );
-  }
-
   // Filter invoices by branch
   const filteredInvoices = invoices.filter((inv) => {
     if (branchFilter && inv.store_id !== branchFilter) return false;
@@ -232,6 +211,24 @@ export function DoctorListPanel({
       d.name.toLowerCase().includes(search.trim().toLowerCase()),
     )
     .sort((a, b) => b.totalRevenue - a.totalRevenue);
+  const { pageItems: pagedDoctors, pagination } = useRecordsPagination(visibleDoctors);
+  if (profile && profile.role !== "owner" && profile.role !== "admin") {
+    return (
+      <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4 text-center">
+        <div className="grid h-16 w-16 place-items-center rounded-2xl bg-rose-100 dark:bg-rose-950/40">
+          <Lock size={28} className="text-rose-600 dark:text-rose-400" />
+        </div>
+        <div>
+          <p className="text-lg font-semibold text-rose-700 dark:text-rose-300">
+            Access Restricted
+          </p>
+          <p className="mt-1 text-sm text-slate-500">
+            Doctor insights are only available to owners and administrators.
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   // Totals
   const totalDoctorsCount = doctorMap.size;
@@ -358,58 +355,35 @@ export function DoctorListPanel({
         </div>
       </div>
 
-      {/* Filters */}
-      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-        <Filter size={16} className="text-slate-400" />
-        <div className="relative min-w-[200px] flex-1 sm:flex-initial">
-          <Search
-            size={15}
-            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-          />
-          <input
-            type="search"
-            placeholder="Search doctor or clinic…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full rounded-xl border border-slate-200 bg-slate-50 py-1.5 pl-9 pr-3 text-sm focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800"
-          />
-        </div>
-
-        <div className="flex items-center gap-2">
-          <Calendar size={14} className="text-slate-400" />
-          <input
-            type="date"
-            value={fromDate}
-            onChange={(e) => setFromDate(e.target.value)}
-            className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-          />
-          <span className="text-xs text-slate-400">to</span>
-          <input
-            type="date"
-            value={toDate}
-            onChange={(e) => setToDate(e.target.value)}
-            className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-          />
-        </div>
-
-        {(isAdmin || (branches.length > 1 && allBranches)) && (
-          <div className="flex items-center gap-2">
-            <Building2 size={14} className="text-slate-400" />
-            <select
-              value={branchFilter}
-              onChange={(e) => setBranchFilter(e.target.value)}
-              className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-            >
-              <option value="">All branches</option>
-              {branches.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
-      </div>
+      <RecordsFilterBar
+        fields={[
+          { key: "search", type: "search", placeholder: "Search doctor or clinic..." },
+          { key: "fromDate", type: "date", label: "From date", maxKey: "toDate" },
+          { key: "toDate", type: "date", label: "To date", minKey: "fromDate" },
+          ...((isAdmin || (branches.length > 1 && allBranches))
+            ? [{
+                key: "branchFilter",
+                type: "select" as const,
+                label: "Branch",
+                emptyOption: "All branches",
+                options: branches.map((branch) => ({ value: branch.id, label: branch.name })),
+              }]
+            : []),
+        ]}
+        values={{ search, fromDate, toDate, branchFilter }}
+        onChange={(key, value) => {
+          if (key === "search") setSearch(value);
+          if (key === "fromDate") setFromDate(value);
+          if (key === "toDate") setToDate(value);
+          if (key === "branchFilter") setBranchFilter(value);
+        }}
+        onClear={() => {
+          setSearch("");
+          setFromDate("");
+          setToDate("");
+          setBranchFilter("");
+        }}
+      />
 
       {/* Top 5 Revenue Chart */}
       {!loading && chartData.length > 0 && (
@@ -487,7 +461,7 @@ export function DoctorListPanel({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {visibleDoctors.map((doc, idx) => (
+                {pagedDoctors.map((doc, idx) => (
                   <tr
                     key={doc.slug}
                     className="group transition-colors hover:bg-slate-50/80 dark:hover:bg-slate-800/40"
@@ -564,6 +538,7 @@ export function DoctorListPanel({
             </table>
           </div>
         )}
+        {!loading && visibleDoctors.length > 0 && pagination}
       </div>
     </div>
   );

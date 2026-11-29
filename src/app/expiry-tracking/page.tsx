@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, CalendarClock, Search } from "lucide-react";
+import { AlertTriangle, CalendarClock } from "lucide-react";
 import { useApp } from "@/components/app-provider";
 import { Product } from "@/components/shared";
+import { useRecordsPagination } from "@/components/records-pagination";
+import { RecordsFilterBar } from "@/components/records-filter-bar";
 
 type TrackedProduct = Product & { store_id: string; store_name?: string };
 type ExpiryFilter = "all" | "soon" | "expired" | "no-date";
@@ -101,6 +103,7 @@ export default function ExpiryTrackingPage() {
         ),
     [sourceProducts, branchFilter, search, expiryFilter, today],
   );
+  const { pageItems: pageRows, pagination } = useRecordsPagination(rows);
 
   const scopedProducts = branchFilter
     ? sourceProducts.filter((product) => product.store_id === branchFilter)
@@ -160,46 +163,56 @@ export default function ExpiryTrackingPage() {
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 rounded-2xl p-2 dark:bg-slate-900/60">
-        <label className="flex min-w-48 flex-1 items-center gap-2 rounded-xl bg-slate-100 px-3 dark:bg-slate-800">
-          <Search size={16} className="text-slate-400" />
-          <input
-            aria-label="Search products"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search product, batch, company..."
-            className="w-full bg-transparent py-2.5 text-sm outline-none"
-          />
-        </label>
-        <select
-          aria-label="Filter expiry status"
-          value={expiryFilter}
-          onChange={(event) =>
-            setExpiryFilter(event.target.value as ExpiryFilter)
-          }
-          className="rounded-xl bg-slate-100 px-3 py-2.5 text-sm dark:bg-slate-800"
-        >
-          <option value="all">All expiry dates</option>
-          <option value="soon">Expiring within 90 days</option>
-          <option value="expired">Expired</option>
-          <option value="no-date">No expiry date</option>
-        </select>
-        {showBranchFilter && (
-          <select
-            aria-label="Filter by branch"
-            value={branchFilter}
-            onChange={(event) => setBranchFilter(event.target.value)}
-            className="rounded-xl bg-slate-100 px-3 py-2.5 text-sm dark:bg-slate-800"
-          >
-            <option value="">All branches</option>
-            {branches.map((branch) => (
-              <option key={branch.id} value={branch.id}>
-                {branch.name}
-              </option>
-            ))}
-          </select>
-        )}
-      </div>
+      <RecordsFilterBar
+        fields={[
+          {
+            key: "search",
+            type: "search",
+            placeholder: "Search product, batch, company...",
+          },
+          {
+            key: "expiryFilter",
+            type: "select",
+            label: "Expiry status",
+            emptyOption: "All expiry dates",
+            options: [
+              { value: "soon", label: "Expiring within 90 days" },
+              { value: "expired", label: "Expired" },
+              { value: "no-date", label: "No expiry date" },
+            ],
+          },
+          ...(showBranchFilter
+            ? [
+                {
+                  key: "branchFilter",
+                  type: "select" as const,
+                  label: "Branch",
+                  emptyOption: "All branches",
+                  options: branches.map((branch) => ({
+                    value: branch.id,
+                    label: branch.name,
+                  })),
+                },
+              ]
+            : []),
+        ]}
+        values={{
+          search,
+          expiryFilter: expiryFilter === "all" ? "" : expiryFilter,
+          branchFilter,
+        }}
+        onChange={(key, value) => {
+          if (key === "search") setSearch(value);
+          if (key === "expiryFilter")
+            setExpiryFilter((value || "all") as ExpiryFilter);
+          if (key === "branchFilter") setBranchFilter(value);
+        }}
+        onClear={() => {
+          setSearch("");
+          setExpiryFilter("all");
+          setBranchFilter("");
+        }}
+      />
 
       {error && (
         <p
@@ -222,7 +235,7 @@ export default function ExpiryTrackingPage() {
             </tr>
           </thead>
           <tbody>
-            {rows.map((product) => {
+            {pageRows.map((product) => {
               const remaining = daysUntilExpiry(product.expiry_date, today);
               const expired = remaining !== null && remaining < 0;
               const soon =
@@ -298,6 +311,7 @@ export default function ExpiryTrackingPage() {
           </tbody>
         </table>
       </div>
+      {rows.length > 0 && pagination}
     </div>
   );
 }

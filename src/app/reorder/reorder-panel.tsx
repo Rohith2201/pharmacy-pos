@@ -7,7 +7,6 @@ import {
   FileSpreadsheet,
   Building2,
   RefreshCw,
-  Search,
   Pill,
   AlertOctagon,
   TrendingUp,
@@ -18,6 +17,8 @@ import {
   Lock,
 } from "lucide-react";
 import { jsPDF } from "jspdf";
+import { useRecordsPagination } from "@/components/records-pagination";
+import { RecordsFilterBar } from "@/components/records-filter-bar";
 import * as XLSX from "xlsx";
 import { Branch, inr, Profile } from "@/components/shared";
 import { createSupabaseBrowserClient } from "@/lib/supabase";
@@ -237,6 +238,24 @@ export function ReorderPanel({
     };
   }, [fetchData]);
 
+  // Filter items
+  const filtered = items.filter((item) => {
+    if (branchFilter && item.store_id !== branchFilter) return false;
+    if (selectedCompany !== "ALL" && item.company !== selectedCompany)
+      return false;
+    if (urgencyFilter === "OUT" && item.stock > 0) return false;
+    if (urgencyFilter === "FAST" && item.soldLast7Days === 0) return false;
+    if (search) {
+      const q = search.trim().toLowerCase();
+      const match =
+        item.name.toLowerCase().includes(q) ||
+        item.barcode.toLowerCase().includes(q) ||
+        (item.company || "").toLowerCase().includes(q);
+      if (!match) return false;
+    }
+    return true;
+  });
+  const { pageItems: pagedItems, pagination } = useRecordsPagination(filtered);
   // Role guard
   if (profile && profile.role !== "owner" && profile.role !== "admin") {
     return (
@@ -256,24 +275,6 @@ export function ReorderPanel({
       </div>
     );
   }
-
-  // Filter items
-  const filtered = items.filter((item) => {
-    if (branchFilter && item.store_id !== branchFilter) return false;
-    if (selectedCompany !== "ALL" && item.company !== selectedCompany)
-      return false;
-    if (urgencyFilter === "OUT" && item.stock > 0) return false;
-    if (urgencyFilter === "FAST" && item.soldLast7Days === 0) return false;
-    if (search) {
-      const q = search.trim().toLowerCase();
-      const match =
-        item.name.toLowerCase().includes(q) ||
-        item.barcode.toLowerCase().includes(q) ||
-        (item.company || "").toLowerCase().includes(q);
-      if (!match) return false;
-    }
-    return true;
-  });
 
   // Distinct company list with counts
   const companyCounts = new Map<string, number>();
@@ -817,108 +818,68 @@ export function ReorderPanel({
       </div>
 
       {/* Filter Toolbar */}
-      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-        {/* Urgency Filter */}
-        <div className="flex items-center rounded-xl border border-slate-200 bg-slate-50 p-1 dark:border-slate-700 dark:bg-slate-800">
-          <button
-            onClick={() => setUrgencyFilter("ALL")}
-            className={`rounded-lg px-3 py-1 text-xs font-medium transition ${
-              urgencyFilter === "ALL"
-                ? "bg-white text-slate-800 shadow-xs dark:bg-slate-900 dark:text-slate-100"
-                : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
-            }`}
-          >
-            All Depleted
-          </button>
-          <button
-            onClick={() => setUrgencyFilter("OUT")}
-            className={`rounded-lg px-3 py-1 text-xs font-medium transition ${
-              urgencyFilter === "OUT"
-                ? "bg-rose-500 text-white shadow-xs"
-                : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
-            }`}
-          >
-            Out of Stock (Zero)
-          </button>
-          <button
-            onClick={() => setUrgencyFilter("FAST")}
-            className={`rounded-lg px-3 py-1 text-xs font-medium transition ${
-              urgencyFilter === "FAST"
-                ? "bg-blue-600 text-white shadow-xs"
-                : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
-            }`}
-          >
-            High 7-Day Velocity
-          </button>
-        </div>
-
-        {/* Company Dropdown */}
-        <div className="flex items-center gap-2">
-          <Building2 size={14} className="text-slate-400" />
-          <select
-            value={selectedCompany}
-            onChange={(e) => setSelectedCompany(e.target.value)}
-            className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-          >
-            <option value="ALL">All Companies ({items.length})</option>
-            {companies.map(([comp, count]) => (
-              <option key={comp} value={comp}>
-                {comp} ({count})
-              </option>
-            ))}
-          </select>
-        </div>
-
-        {/* Search */}
-        <div className="relative min-w-[180px] flex-1 sm:flex-initial">
-          <Search
-            size={14}
-            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-          />
-          <input
-            type="search"
-            placeholder="Search medicine or barcode…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full rounded-xl border border-slate-200 bg-slate-50 py-1 pl-8 pr-3 text-xs focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800"
-          />
-        </div>
-
-        {/* Branch Filter */}
-        {(isAdmin || (branches.length > 1 && allBranches)) && (
-          <div className="flex items-center gap-2">
-            <select
-              value={branchFilter}
-              onChange={(e) => setBranchFilter(e.target.value)}
-              className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-            >
-              <option value="">All branches</option>
-              {branches.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
-
-        {/* Selection Tools */}
-        <div className="ml-auto flex items-center gap-2 text-xs">
-          <button
-            onClick={() => toggleSelectAll(true)}
-            className="text-blue-600 hover:underline dark:text-blue-400"
-          >
-            Select All ({filtered.length})
-          </button>
-          <span className="text-slate-300 dark:text-slate-700">|</span>
-          <button
-            onClick={() => toggleSelectAll(false)}
-            className="text-slate-500 hover:underline"
-          >
-            Clear Selection
-          </button>
-        </div>
-      </div>
+      <RecordsFilterBar
+        fields={[
+          {
+            key: "search",
+            type: "search",
+            placeholder: "Search medicine or barcode...",
+          },
+          {
+            key: "urgencyFilter",
+            type: "select",
+            label: "Stock urgency",
+            emptyOption: "All depleted items",
+            options: [
+              { value: "OUT", label: "Out of stock" },
+              { value: "FAST", label: "High 7-day velocity" },
+            ],
+          },
+          {
+            key: "selectedCompany",
+            type: "select",
+            label: "Distributor",
+            emptyOption: `All companies (${items.length})`,
+            options: companies.map(([company, count]) => ({
+              value: company,
+              label: `${company} (${count})`,
+            })),
+          },
+          ...(isAdmin || (branches.length > 1 && allBranches)
+            ? [
+                {
+                  key: "branchFilter",
+                  type: "select" as const,
+                  label: "Branch",
+                  emptyOption: "All branches",
+                  options: branches.map((branch) => ({
+                    value: branch.id,
+                    label: branch.name,
+                  })),
+                },
+              ]
+            : []),
+        ]}
+        values={{
+          search,
+          urgencyFilter: urgencyFilter === "ALL" ? "" : urgencyFilter,
+          selectedCompany: selectedCompany === "ALL" ? "" : selectedCompany,
+          branchFilter,
+        }}
+        onChange={(key, value) => {
+          if (key === "search") setSearch(value);
+          if (key === "urgencyFilter")
+            setUrgencyFilter((value || "ALL") as typeof urgencyFilter);
+          if (key === "selectedCompany") setSelectedCompany(value || "ALL");
+          if (key === "branchFilter") setBranchFilter(value);
+        }}
+        onClear={() => {
+          setSearch("");
+          setUrgencyFilter("ALL");
+          setSelectedCompany("ALL");
+          setBranchFilter("");
+        }}
+      ></RecordsFilterBar>
 
       {/* Main Table */}
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
@@ -937,6 +898,23 @@ export function ReorderPanel({
               Adjust order quantities directly before generating the Purchase
               Order.
             </p>
+          </div>
+          <div className="flex items-center gap-2 text-xs">
+            <button
+              type="button"
+              onClick={() => toggleSelectAll(true)}
+              className="text-blue-600 hover:underline dark:text-blue-400"
+            >
+              Select All ({filtered.length})
+            </button>
+            <span className="text-slate-300 dark:text-slate-700">|</span>
+            <button
+              type="button"
+              onClick={() => toggleSelectAll(false)}
+              className="text-slate-500 hover:underline"
+            >
+              Clear Selection
+            </button>
           </div>
         </div>
 
@@ -985,7 +963,7 @@ export function ReorderPanel({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {filtered.map((item) => (
+                {pagedItems.map((item) => (
                   <tr
                     key={item.id}
                     className={`transition-colors hover:bg-slate-50/70 dark:hover:bg-slate-800/40 ${
@@ -1105,6 +1083,7 @@ export function ReorderPanel({
           </div>
         )}
       </div>
+      {filtered.length > 0 && pagination}
     </div>
   );
 }

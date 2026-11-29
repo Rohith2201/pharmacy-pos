@@ -4,8 +4,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   RotateCcw,
   Download,
-  Calendar,
-  Building2,
   RefreshCw,
   Search,
   IndianRupee,
@@ -20,6 +18,7 @@ import { Branch, inr, Profile } from "@/components/shared";
 import { createSupabaseBrowserClient } from "@/lib/supabase";
 import { downloadCreditNotePDF } from "@/lib/credit-note-pdf";
 import { SalesReturnModal } from "@/components/sales-return-modal";
+import { RecordsFilterBar } from "@/components/records-filter-bar";
 import { useRecordsPagination } from "@/components/records-pagination";
 
 type ReturnRecord = {
@@ -360,7 +359,8 @@ export function ReturnsPanel({
     }
     return true;
   });
-  const { pageItems: pagedReturns, pagination } = useRecordsPagination(filtered);
+  const { pageItems: pagedReturns, pagination } =
+    useRecordsPagination(filtered);
 
   // KPI aggregates
   const totalReturnsCount = filtered.length;
@@ -518,104 +518,74 @@ export function ReturnsPanel({
         </div>
       </div>
 
-      {/* Filter Bar */}
-      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-        {/* Refund Mode Buttons */}
-        <div className="flex items-center rounded-xl border border-slate-200 bg-slate-50 p-1 dark:border-slate-700 dark:bg-slate-800">
-          <button
-            onClick={() => setRefundModeFilter("ALL")}
-            className={`rounded-lg px-3 py-1 text-xs font-medium transition ${
-              refundModeFilter === "ALL"
-                ? "bg-white text-slate-800 shadow-xs dark:bg-slate-900 dark:text-slate-100"
-                : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
-            }`}
-          >
-            All Modes
-          </button>
-          <button
-            onClick={() => setRefundModeFilter("Cash")}
-            className={`rounded-lg px-3 py-1 text-xs font-medium transition ${
-              refundModeFilter === "Cash"
-                ? "bg-emerald-600 text-white shadow-xs"
-                : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
-            }`}
-          >
-            Cash
-          </button>
-          <button
-            onClick={() => setRefundModeFilter("UPI")}
-            className={`rounded-lg px-3 py-1 text-xs font-medium transition ${
-              refundModeFilter === "UPI"
-                ? "bg-blue-600 text-white shadow-xs"
-                : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
-            }`}
-          >
-            UPI
-          </button>
-          <button
-            onClick={() => setRefundModeFilter("Store Credit")}
-            className={`rounded-lg px-3 py-1 text-xs font-medium transition ${
-              refundModeFilter === "Store Credit"
-                ? "bg-purple-600 text-white shadow-xs"
-                : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
-            }`}
-          >
-            Store Credit
-          </button>
-        </div>
-
-        {/* Search */}
-        <div className="relative min-w-[200px] flex-1 sm:flex-initial">
-          <Search
-            size={14}
-            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-          />
-          <input
-            type="search"
-            placeholder="Search CN #, invoice, customer, medicine…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full rounded-xl border border-slate-200 bg-slate-50 py-1 pl-8 pr-3 text-xs focus:border-rose-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800"
-          />
-        </div>
-
-        {/* Date Filter */}
-        <div className="flex items-center gap-2">
-          <Calendar size={13} className="text-slate-400" />
-          <input
-            type="date"
-            value={fromDate}
-            onChange={(e) => setFromDate(e.target.value)}
-            className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-          />
-          <span className="text-xs text-slate-400">to</span>
-          <input
-            type="date"
-            value={toDate}
-            onChange={(e) => setToDate(e.target.value)}
-            className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-          />
-        </div>
-
-        {/* Branch Filter */}
-        {(isAdmin || (branches.length > 1 && allBranches)) && (
-          <div className="flex items-center gap-2">
-            <Building2 size={13} className="text-slate-400" />
-            <select
-              value={branchFilter}
-              onChange={(e) => setBranchFilter(e.target.value)}
-              className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-            >
-              <option value="">All branches</option>
-              {branches.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
-      </div>
+      <RecordsFilterBar
+        fields={[
+          {
+            key: "search",
+            type: "search",
+            placeholder: "Search CN #, invoice, customer, medicine...",
+          },
+          {
+            key: "refundModeFilter",
+            type: "select",
+            label: "Refund mode",
+            emptyOption: "All modes",
+            options: [
+              { value: "Cash", label: "Cash" },
+              { value: "UPI", label: "UPI" },
+              { value: "Store Credit", label: "Store Credit" },
+            ],
+          },
+          {
+            key: "fromDate",
+            type: "date",
+            label: "Returns from date",
+            maxKey: "toDate",
+          },
+          {
+            key: "toDate",
+            type: "date",
+            label: "Returns to date",
+            minKey: "fromDate",
+          },
+          ...(isAdmin || (branches.length > 1 && allBranches)
+            ? [
+                {
+                  key: "branchFilter",
+                  type: "select" as const,
+                  label: "Branch",
+                  emptyOption: "All branches",
+                  options: branches.map((branch) => ({
+                    value: branch.id,
+                    label: branch.name,
+                  })),
+                },
+              ]
+            : []),
+        ]}
+        values={{
+          search,
+          refundModeFilter: refundModeFilter === "ALL" ? "" : refundModeFilter,
+          fromDate,
+          toDate,
+          branchFilter,
+        }}
+        onChange={(key, value) => {
+          if (key === "search") setSearch(value);
+          if (key === "refundModeFilter")
+            setRefundModeFilter((value || "ALL") as typeof refundModeFilter);
+          if (key === "fromDate") setFromDate(value);
+          if (key === "toDate") setToDate(value);
+          if (key === "branchFilter") setBranchFilter(value);
+        }}
+        onClear={() => {
+          setSearch("");
+          setRefundModeFilter("ALL");
+          setFromDate("");
+          setToDate("");
+          setBranchFilter("");
+        }}
+      />
 
       {/* Main Returns Table */}
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">

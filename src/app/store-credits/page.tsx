@@ -4,7 +4,6 @@ import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import {
   ChevronDown,
   ChevronUp,
-  CalendarDays,
   CircleDollarSign,
   Coins,
   CreditCard,
@@ -14,7 +13,6 @@ import {
   FileText,
   Globe2,
   RefreshCw,
-  Search,
   Settings,
   Share2,
   ShieldAlert,
@@ -25,6 +23,7 @@ import Link from "next/link";
 import { inr } from "@/components/shared";
 import { useApp } from "@/components/app-provider";
 import { useRecordsPagination } from "@/components/records-pagination";
+import { RecordsFilterBar } from "@/components/records-filter-bar";
 
 type Redemption = {
   redemption_id: string;
@@ -195,7 +194,8 @@ export default function StoreCreditsPage() {
       return matchesSearch && matchesStatus;
     });
   }, [dateFilteredClaims, query, status]);
-  const { pageItems: pagedClaims, pagination } = useRecordsPagination(filteredClaims);
+  const { pageItems: pagedClaims, pagination } =
+    useRecordsPagination(filteredClaims);
 
   const summary = useMemo(
     () =>
@@ -761,51 +761,59 @@ export default function StoreCreditsPage() {
             ))}
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-white p-4 shadow-sm dark:bg-slate-900">
-            <label className="relative min-w-56 flex-1">
-              <Search
-                size={16}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-              />
-              <input
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder="Search customer, phone, credit note, or branch"
-                className="w-full rounded-xl bg-slate-100 py-3 pl-10 pr-3 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:ring-2 focus:ring-teal-500/40 dark:bg-slate-800 dark:text-slate-100"
-              />
-            </label>
-            <select
-              value={status}
-              onChange={(event) =>
-                setStatus(event.target.value as typeof status)
-              }
-              className="rounded-xl bg-slate-100 px-4 py-2.5 text-sm text-slate-700 outline-none focus:ring-2 focus:ring-teal-500/40 dark:bg-slate-800 dark:text-slate-100"
-            >
-              <option value="all">All claims</option>
-              <option value="available">Balance available</option>
-              <option value="partial">Partially used</option>
-              <option value="redeemed">Fully redeemed</option>
-              <option value="expired">Expired</option>
-              <option value="voided">Voided</option>
-            </select>
-            <label className="flex items-center gap-2 rounded-xl bg-slate-100 px-3 py-2 text-xs text-slate-500 dark:bg-slate-800">
-              <CalendarDays size={15} /> From
-              <input
-                type="date"
-                value={fromDate}
-                onChange={(event) => setFromDate(event.target.value)}
-                className="bg-transparent text-sm text-slate-700 outline-none dark:text-slate-100"
-              />
-            </label>
-            <label className="flex items-center gap-2 rounded-xl bg-slate-100 px-3 py-2 text-xs text-slate-500 dark:bg-slate-800">
-              To
-              <input
-                type="date"
-                value={toDate}
-                onChange={(event) => setToDate(event.target.value)}
-                className="bg-transparent text-sm text-slate-700 outline-none dark:text-slate-100"
-              />
-            </label>
+          <RecordsFilterBar
+            fields={[
+              {
+                key: "query",
+                type: "search",
+                placeholder: "Search customer, phone, credit note, or branch",
+              },
+              {
+                key: "status",
+                type: "select",
+                label: "Claim status",
+                options: [
+                  { value: "available", label: "Balance available" },
+                  { value: "partial", label: "Partially used" },
+                  { value: "redeemed", label: "Fully redeemed" },
+                  { value: "expired", label: "Expired" },
+                  { value: "voided", label: "Voided" },
+                ],
+                emptyOption: "All claims",
+              },
+              {
+                key: "fromDate",
+                type: "date",
+                label: "Issued from",
+                maxKey: "toDate",
+              },
+              {
+                key: "toDate",
+                type: "date",
+                label: "Issued to",
+                minKey: "fromDate",
+              },
+            ]}
+            values={{
+              query,
+              status: status === "all" ? "" : status,
+              fromDate,
+              toDate,
+            }}
+            onChange={(key, value) => {
+              if (key === "query") setQuery(value);
+              if (key === "status")
+                setStatus((value || "all") as typeof status);
+              if (key === "fromDate") setFromDate(value);
+              if (key === "toDate") setToDate(value);
+            }}
+            onClear={() => {
+              setQuery("");
+              setStatus("all");
+              setFromDate("");
+              setToDate("");
+            }}
+          >
             <button
               type="button"
               onClick={exportCsv}
@@ -814,7 +822,7 @@ export default function StoreCreditsPage() {
             >
               <Download size={15} /> Export CSV
             </button>
-          </div>
+          </RecordsFilterBar>
 
           {fromDate && toDate && fromDate > toDate && (
             <p className="rounded-xl bg-rose-100 p-3 text-sm text-rose-800 dark:bg-rose-950/50 dark:text-rose-200">
@@ -849,257 +857,265 @@ export default function StoreCreditsPage() {
                 </div>
               ) : (
                 <>
-                <div className="overflow-x-auto px-2">
-                  <table className="w-full min-w-[900px] border-separate border-spacing-y-2 text-left text-sm">
-                    <thead className="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                      <tr>
-                        <th className="px-4 py-3">Customer</th>
-                        {viewingAllBranches && (
-                          <th className="px-4 py-3">Branch</th>
-                        )}
-                        <th className="px-4 py-3">Credit note</th>
-                        <th className="px-4 py-3">Status</th>
-                        <th className="px-4 py-3 text-right">Issued</th>
-                        <th className="px-4 py-3 text-right">Redeemed</th>
-                        <th className="px-4 py-3 text-right">Remaining</th>
-                        <th className="px-4 py-3 text-right">Uses</th>
-                        <th className="px-4 py-3">Issued at</th>
-                        <th className="px-4 py-3">Expires</th>
-                        <th className="px-4 py-3" />
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {pagedClaims.map((claim) => {
-                        const isOpen = expanded === claim.credit_id;
-                        const balance = Number(claim.remaining_amount);
-                        const redemptions = claim.redemptions || [];
-                        const badge = claimStatus(claim);
-                        const phoneIsRevealed = revealedPhones.has(
-                          claim.credit_id,
-                        );
-                        return (
-                          <Fragment key={claim.credit_id}>
-                            <tr className="group">
-                              <td className="rounded-l-xl bg-slate-50 px-4 py-4 dark:bg-slate-800/70">
-                                <p className="font-semibold text-slate-900 dark:text-white">
+                  <div className="overflow-x-auto px-2">
+                    <table className="w-full min-w-[900px] border-separate border-spacing-y-2 text-left text-sm">
+                      <thead className="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                        <tr>
+                          <th className="px-4 py-3">Customer</th>
+                          {viewingAllBranches && (
+                            <th className="px-4 py-3">Branch</th>
+                          )}
+                          <th className="px-4 py-3">Credit note</th>
+                          <th className="px-4 py-3">Status</th>
+                          <th className="px-4 py-3 text-right">Issued</th>
+                          <th className="px-4 py-3 text-right">Redeemed</th>
+                          <th className="px-4 py-3 text-right">Remaining</th>
+                          <th className="px-4 py-3 text-right">Uses</th>
+                          <th className="px-4 py-3">Issued at</th>
+                          <th className="px-4 py-3">Expires</th>
+                          <th className="px-4 py-3" />
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {pagedClaims.map((claim) => {
+                          const isOpen = expanded === claim.credit_id;
+                          const balance = Number(claim.remaining_amount);
+                          const redemptions = claim.redemptions || [];
+                          const badge = claimStatus(claim);
+                          const phoneIsRevealed = revealedPhones.has(
+                            claim.credit_id,
+                          );
+                          return (
+                            <Fragment key={claim.credit_id}>
+                              <tr className="group">
+                                <td className="rounded-l-xl bg-slate-50 px-4 py-4 dark:bg-slate-800/70">
+                                  <p className="font-semibold text-slate-900 dark:text-white">
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setSelectedCustomerPhone(
+                                          claim.customer_phone,
+                                        )
+                                      }
+                                      className="text-left font-semibold text-slate-900 hover:text-teal-700 dark:text-white dark:hover:text-teal-300"
+                                    >
+                                      {claim.customer_name || "Customer"}
+                                    </button>
+                                  </p>
+                                  <div className="flex items-center gap-1 text-xs text-slate-500">
+                                    <span>
+                                      {phoneIsRevealed
+                                        ? claim.customer_phone
+                                        : `••••••${claim.customer_phone.slice(-4)}`}
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        togglePhone(claim.credit_id)
+                                      }
+                                      aria-label={
+                                        phoneIsRevealed
+                                          ? "Hide phone number"
+                                          : "Reveal phone number"
+                                      }
+                                      className="rounded p-1 hover:bg-slate-200 dark:hover:bg-slate-700"
+                                    >
+                                      {phoneIsRevealed ? (
+                                        <EyeOff size={13} />
+                                      ) : (
+                                        <Eye size={13} />
+                                      )}
+                                    </button>
+                                  </div>
+                                </td>
+                                {viewingAllBranches && (
+                                  <td className="bg-slate-50 px-4 py-4 dark:bg-slate-800/70">
+                                    {claim.store_name}
+                                  </td>
+                                )}
+                                <td className="bg-slate-50 px-4 py-4 font-medium text-slate-700 dark:bg-slate-800/70 dark:text-slate-200">
+                                  {claim.credit_note_no}
+                                </td>
+                                <td className="bg-slate-50 px-4 py-4 dark:bg-slate-800/70">
+                                  <span
+                                    className={`whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-bold ${badge.tone}`}
+                                  >
+                                    {badge.label}
+                                  </span>
+                                </td>
+                                <td className="bg-slate-50 px-4 py-4 text-right tabular-nums dark:bg-slate-800/70">
+                                  {inr(Number(claim.issued_amount))}
+                                </td>
+                                <td className="bg-slate-50 px-4 py-4 text-right tabular-nums text-violet-700 dark:bg-slate-800/70 dark:text-violet-300">
+                                  {inr(Number(claim.redeemed_amount))}
+                                </td>
+                                <td className="bg-slate-50 px-4 py-4 text-right font-bold tabular-nums text-teal-800 dark:bg-slate-800/70 dark:text-teal-300">
+                                  {inr(balance)}
+                                </td>
+                                <td className="bg-slate-50 px-4 py-4 text-right tabular-nums dark:bg-slate-800/70">
+                                  {redemptions.length}
+                                </td>
+                                <td className="bg-slate-50 px-4 py-4 text-xs text-slate-500 dark:bg-slate-800/70">
+                                  {dateLabel(claim.issued_at)}
+                                </td>
+                                <td className="bg-slate-50 px-4 py-4 text-xs text-slate-500 dark:bg-slate-800/70">
+                                  {claim.expires_at
+                                    ? new Date(
+                                        claim.expires_at,
+                                      ).toLocaleDateString("en-IN")
+                                    : "Never"}
+                                </td>
+                                <td className="rounded-r-xl bg-slate-50 px-4 py-4 text-right dark:bg-slate-800/70">
                                   <button
                                     type="button"
                                     onClick={() =>
-                                      setSelectedCustomerPhone(
-                                        claim.customer_phone,
+                                      setExpanded(
+                                        isOpen ? null : claim.credit_id,
                                       )
                                     }
-                                    className="text-left font-semibold text-slate-900 hover:text-teal-700 dark:text-white dark:hover:text-teal-300"
-                                  >
-                                    {claim.customer_name || "Customer"}
-                                  </button>
-                                </p>
-                                <div className="flex items-center gap-1 text-xs text-slate-500">
-                                  <span>
-                                    {phoneIsRevealed
-                                      ? claim.customer_phone
-                                      : `••••••${claim.customer_phone.slice(-4)}`}
-                                  </span>
-                                  <button
-                                    type="button"
-                                    onClick={() => togglePhone(claim.credit_id)}
                                     aria-label={
-                                      phoneIsRevealed
-                                        ? "Hide phone number"
-                                        : "Reveal phone number"
+                                      isOpen
+                                        ? "Hide redemption history"
+                                        : "Show redemption history"
                                     }
-                                    className="rounded p-1 hover:bg-slate-200 dark:hover:bg-slate-700"
+                                    className="rounded-lg p-2 text-teal-700 hover:bg-teal-100 dark:text-teal-300 dark:hover:bg-teal-900/50"
                                   >
-                                    {phoneIsRevealed ? (
-                                      <EyeOff size={13} />
+                                    {isOpen ? (
+                                      <ChevronUp size={16} />
                                     ) : (
-                                      <Eye size={13} />
+                                      <ChevronDown size={16} />
                                     )}
                                   </button>
-                                </div>
-                              </td>
-                              {viewingAllBranches && (
-                                <td className="bg-slate-50 px-4 py-4 dark:bg-slate-800/70">
-                                  {claim.store_name}
-                                </td>
-                              )}
-                              <td className="bg-slate-50 px-4 py-4 font-medium text-slate-700 dark:bg-slate-800/70 dark:text-slate-200">
-                                {claim.credit_note_no}
-                              </td>
-                              <td className="bg-slate-50 px-4 py-4 dark:bg-slate-800/70">
-                                <span
-                                  className={`whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-bold ${badge.tone}`}
-                                >
-                                  {badge.label}
-                                </span>
-                              </td>
-                              <td className="bg-slate-50 px-4 py-4 text-right tabular-nums dark:bg-slate-800/70">
-                                {inr(Number(claim.issued_amount))}
-                              </td>
-                              <td className="bg-slate-50 px-4 py-4 text-right tabular-nums text-violet-700 dark:bg-slate-800/70 dark:text-violet-300">
-                                {inr(Number(claim.redeemed_amount))}
-                              </td>
-                              <td className="bg-slate-50 px-4 py-4 text-right font-bold tabular-nums text-teal-800 dark:bg-slate-800/70 dark:text-teal-300">
-                                {inr(balance)}
-                              </td>
-                              <td className="bg-slate-50 px-4 py-4 text-right tabular-nums dark:bg-slate-800/70">
-                                {redemptions.length}
-                              </td>
-                              <td className="bg-slate-50 px-4 py-4 text-xs text-slate-500 dark:bg-slate-800/70">
-                                {dateLabel(claim.issued_at)}
-                              </td>
-                              <td className="bg-slate-50 px-4 py-4 text-xs text-slate-500 dark:bg-slate-800/70">
-                                {claim.expires_at
-                                  ? new Date(
-                                      claim.expires_at,
-                                    ).toLocaleDateString("en-IN")
-                                  : "Never"}
-                              </td>
-                              <td className="rounded-r-xl bg-slate-50 px-4 py-4 text-right dark:bg-slate-800/70">
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setExpanded(isOpen ? null : claim.credit_id)
-                                  }
-                                  aria-label={
-                                    isOpen
-                                      ? "Hide redemption history"
-                                      : "Show redemption history"
-                                  }
-                                  className="rounded-lg p-2 text-teal-700 hover:bg-teal-100 dark:text-teal-300 dark:hover:bg-teal-900/50"
-                                >
-                                  {isOpen ? (
-                                    <ChevronUp size={16} />
-                                  ) : (
-                                    <ChevronDown size={16} />
-                                  )}
-                                </button>
-                              </td>
-                            </tr>
-                            {isOpen && (
-                              <tr>
-                                <td
-                                  colSpan={viewingAllBranches ? 11 : 10}
-                                  className="rounded-xl bg-teal-50 px-6 py-4 dark:bg-teal-950/30"
-                                >
-                                  <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                                    Redemption history
-                                  </p>
-                                  {redemptions.length ? (
-                                    <div className="space-y-2">
-                                      {redemptions.map((redemption, index) => (
-                                        <div
-                                          key={`${redemption.invoice_no}-${index}`}
-                                          className="flex flex-wrap justify-between gap-2 text-sm"
-                                        >
-                                          <span>
-                                            Invoice {redemption.invoice_no} ·{" "}
-                                            {redemption.store_name} ·{" "}
-                                            {dateLabel(redemption.created_at)}
-                                          </span>
-                                          <span className="flex items-center gap-3 font-semibold">
-                                            {inr(
-                                              Number(redemption.amount) -
-                                                Number(
-                                                  redemption.reversed_amount,
-                                                ),
-                                            )}
-                                            {Number(
-                                              redemption.reversed_amount,
-                                            ) > 0 && (
-                                              <span className="text-xs font-medium text-blue-700">
-                                                {inr(
-                                                  Number(
-                                                    redemption.reversed_amount,
-                                                  ),
-                                                )}{" "}
-                                                reversed
-                                              </span>
-                                            )}
-                                            {canManage &&
-                                              Number(
-                                                redemption.reversed_amount,
-                                              ) === 0 && (
-                                                <button
-                                                  type="button"
-                                                  onClick={() =>
-                                                    void reverseRedemption(
-                                                      redemption,
-                                                    )
-                                                  }
-                                                  className="rounded-lg bg-blue-100 px-2.5 py-1 text-xs font-bold text-blue-800 hover:bg-blue-200 dark:bg-blue-950/60 dark:text-blue-200"
-                                                >
-                                                  Reverse
-                                                </button>
-                                              )}
-                                          </span>
-                                        </div>
-                                      ))}
-                                    </div>
-                                  ) : (
-                                    <p className="text-sm text-slate-500">
-                                      No redemptions yet.
-                                    </p>
-                                  )}
-                                  {claim.adjustments?.length > 0 && (
-                                    <div className="mt-4 rounded-xl bg-amber-100/70 p-3 dark:bg-amber-950/30">
-                                      <p className="mb-2 text-xs font-bold uppercase tracking-wide text-amber-900 dark:text-amber-200">
-                                        Adjustments
-                                      </p>
-                                      {claim.adjustments.map(
-                                        (adjustment, index) => (
-                                          <p
-                                            key={`${adjustment.adjustment_type}-${index}`}
-                                            className="text-xs text-slate-700 dark:text-slate-300"
-                                          >
-                                            {adjustment.adjustment_type ===
-                                            "void_credit"
-                                              ? "Voided"
-                                              : "Redemption reversed"}{" "}
-                                            {inr(Number(adjustment.amount))} ·{" "}
-                                            {adjustment.reason} ·{" "}
-                                            {dateLabel(adjustment.created_at)}
-                                          </p>
-                                        ),
-                                      )}
-                                    </div>
-                                  )}
-                                  <div className="mt-4 flex flex-wrap gap-2">
-                                    <button
-                                      type="button"
-                                      onClick={() => downloadReceipt(claim)}
-                                      className="inline-flex items-center gap-2 rounded-lg bg-white px-3 py-2 text-xs font-bold text-teal-800 shadow-sm hover:bg-teal-100 dark:bg-slate-800 dark:text-teal-200"
-                                    >
-                                      <Download size={14} /> Download PDF
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => void shareReceipt(claim)}
-                                      className="inline-flex items-center gap-2 rounded-lg bg-white px-3 py-2 text-xs font-bold text-indigo-800 shadow-sm hover:bg-indigo-100 dark:bg-slate-800 dark:text-indigo-200"
-                                    >
-                                      <Share2 size={14} /> Share receipt
-                                    </button>
-                                    {canManage && balance > 0 && (
-                                      <button
-                                        type="button"
-                                        onClick={() => void voidCredit(claim)}
-                                        className="inline-flex items-center gap-2 rounded-lg bg-rose-100 px-3 py-2 text-xs font-bold text-rose-800 hover:bg-rose-200 dark:bg-rose-950/60 dark:text-rose-200"
-                                      >
-                                        <ShieldAlert size={14} /> Void remaining
-                                        credit
-                                      </button>
-                                    )}
-                                  </div>
                                 </td>
                               </tr>
-                            )}
-                          </Fragment>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-                {pagination}
+                              {isOpen && (
+                                <tr>
+                                  <td
+                                    colSpan={viewingAllBranches ? 11 : 10}
+                                    className="rounded-xl bg-teal-50 px-6 py-4 dark:bg-teal-950/30"
+                                  >
+                                    <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                                      Redemption history
+                                    </p>
+                                    {redemptions.length ? (
+                                      <div className="space-y-2">
+                                        {redemptions.map(
+                                          (redemption, index) => (
+                                            <div
+                                              key={`${redemption.invoice_no}-${index}`}
+                                              className="flex flex-wrap justify-between gap-2 text-sm"
+                                            >
+                                              <span>
+                                                Invoice {redemption.invoice_no}{" "}
+                                                · {redemption.store_name} ·{" "}
+                                                {dateLabel(
+                                                  redemption.created_at,
+                                                )}
+                                              </span>
+                                              <span className="flex items-center gap-3 font-semibold">
+                                                {inr(
+                                                  Number(redemption.amount) -
+                                                    Number(
+                                                      redemption.reversed_amount,
+                                                    ),
+                                                )}
+                                                {Number(
+                                                  redemption.reversed_amount,
+                                                ) > 0 && (
+                                                  <span className="text-xs font-medium text-blue-700">
+                                                    {inr(
+                                                      Number(
+                                                        redemption.reversed_amount,
+                                                      ),
+                                                    )}{" "}
+                                                    reversed
+                                                  </span>
+                                                )}
+                                                {canManage &&
+                                                  Number(
+                                                    redemption.reversed_amount,
+                                                  ) === 0 && (
+                                                    <button
+                                                      type="button"
+                                                      onClick={() =>
+                                                        void reverseRedemption(
+                                                          redemption,
+                                                        )
+                                                      }
+                                                      className="rounded-lg bg-blue-100 px-2.5 py-1 text-xs font-bold text-blue-800 hover:bg-blue-200 dark:bg-blue-950/60 dark:text-blue-200"
+                                                    >
+                                                      Reverse
+                                                    </button>
+                                                  )}
+                                              </span>
+                                            </div>
+                                          ),
+                                        )}
+                                      </div>
+                                    ) : (
+                                      <p className="text-sm text-slate-500">
+                                        No redemptions yet.
+                                      </p>
+                                    )}
+                                    {claim.adjustments?.length > 0 && (
+                                      <div className="mt-4 rounded-xl bg-amber-100/70 p-3 dark:bg-amber-950/30">
+                                        <p className="mb-2 text-xs font-bold uppercase tracking-wide text-amber-900 dark:text-amber-200">
+                                          Adjustments
+                                        </p>
+                                        {claim.adjustments.map(
+                                          (adjustment, index) => (
+                                            <p
+                                              key={`${adjustment.adjustment_type}-${index}`}
+                                              className="text-xs text-slate-700 dark:text-slate-300"
+                                            >
+                                              {adjustment.adjustment_type ===
+                                              "void_credit"
+                                                ? "Voided"
+                                                : "Redemption reversed"}{" "}
+                                              {inr(Number(adjustment.amount))} ·{" "}
+                                              {adjustment.reason} ·{" "}
+                                              {dateLabel(adjustment.created_at)}
+                                            </p>
+                                          ),
+                                        )}
+                                      </div>
+                                    )}
+                                    <div className="mt-4 flex flex-wrap gap-2">
+                                      <button
+                                        type="button"
+                                        onClick={() => downloadReceipt(claim)}
+                                        className="inline-flex items-center gap-2 rounded-lg bg-white px-3 py-2 text-xs font-bold text-teal-800 shadow-sm hover:bg-teal-100 dark:bg-slate-800 dark:text-teal-200"
+                                      >
+                                        <Download size={14} /> Download PDF
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => void shareReceipt(claim)}
+                                        className="inline-flex items-center gap-2 rounded-lg bg-white px-3 py-2 text-xs font-bold text-indigo-800 shadow-sm hover:bg-indigo-100 dark:bg-slate-800 dark:text-indigo-200"
+                                      >
+                                        <Share2 size={14} /> Share receipt
+                                      </button>
+                                      {canManage && balance > 0 && (
+                                        <button
+                                          type="button"
+                                          onClick={() => void voidCredit(claim)}
+                                          className="inline-flex items-center gap-2 rounded-lg bg-rose-100 px-3 py-2 text-xs font-bold text-rose-800 hover:bg-rose-200 dark:bg-rose-950/60 dark:text-rose-200"
+                                        >
+                                          <ShieldAlert size={14} /> Void
+                                          remaining credit
+                                        </button>
+                                      )}
+                                    </div>
+                                  </td>
+                                </tr>
+                              )}
+                            </Fragment>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                  {pagination}
                 </>
               )}
             </div>

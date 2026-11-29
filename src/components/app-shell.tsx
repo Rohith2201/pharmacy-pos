@@ -119,9 +119,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         : pathname.startsWith("/admin/")
           ? adminNavigation.find(([, , href]) => href === pathname)?.[0] ||
             "Admin dashboard"
-          : (shellProfile?.role === "owner" ? ownerNavigation : navigation).find(
-              ([, , href]) => href === pathname,
-            )?.[0] || "Dashboard";
+          : (shellProfile?.role === "owner"
+              ? ownerNavigation
+              : navigation
+            ).find(([, , href]) => href === pathname)?.[0] || "Dashboard";
 
   useEffect(() => {
     if (loading) return;
@@ -198,7 +199,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     },
     {
       label: "Analytics",
-      routes: ["/analytics", "/admin/reports", "/reorder"],
+      routes: ["/analytics", "/admin/reports"],
     },
     {
       label: "Records",

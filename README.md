@@ -21,6 +21,8 @@ The primary currency is Indian Rupees (INR); all billing totals, tax calculation
   - [3. Doctor & Prescriber Analytics](#3-doctor--prescriber-analytics)
   - [4. Invoice Formats & Audio Feedback](#4-invoice-formats--audio-feedback)
   - [5. Cancellations Audit & Tracking](#5-cancellations-audit--tracking)
+  - [6. Store Credits, Purchase Receiving & Register Close](#6-store-credits-purchase-receiving--register-close)
+  - [7. Customer SMS Receipts & Data Export](#7-customer-sms-receipts--data-export)
 - [Database Migrations](#database-migrations)
 - [Production Deployment](#production-deployment)
 - [Project Architecture](#project-architecture)
@@ -39,6 +41,12 @@ The primary currency is Indian Rupees (INR); all billing totals, tax calculation
 - **Doctor / Prescriber Insights:** Deep analytics tracking top prescribing doctors, revenue per prescriber, prescription volume, and frequently prescribed medicines per clinic (`/doctor` and `/doctor/[slug]`).
 - **Store Analytics & Performance:** Daily revenue trends, payment mode breakdowns, and product velocity rankings (fast-moving vs. dead stock).
 - **Invoice Cancellations Tracker:** Reason breakdown, temporal cancellation trends, and staff audit log.
+- **Store Credit Ledger:** Issue credit for returns, redeem balances during checkout, configure expiry and branch redemption policy, and review adjustments and reconciliation.
+- **Purchase Order Receiving:** Track ordered and received quantities, supplier batches, and expiry dates while updating inventory.
+- **Daily Register Close:** Reconcile expected Cash, UPI, and Card totals against counted amounts, with notes for variances and handovers.
+- **Consent-Based SMS Receipts:** Record customer consent and delivery outcomes for invoice receipts; owners and admins can review the SMS log.
+- **Operational Records:** Shared search, filters, pagination, and in-app notifications across supported workflows.
+- **Branch Data Export:** Download branch inventory, invoices, returns, stock movements, purchase orders, daily closes, settings, and SMS logs as JSON.
 - **Multi-Branch Operations:** Real-time branch switching for owners and consolidated platform management for administrators.
 
 ---
@@ -96,6 +104,8 @@ In your Supabase project's **SQL Editor**, run all SQL migration scripts located
 - All SQL migration scripts in `supabase/migrations/` through `030_operations_workflows.sql`.
 
 The latest operations migration adds purchase order receiving, batch snapshots, register closes, SMS consent and delivery logs. SMS receipts require the Twilio variables above; without them, checkout still completes and reports that the SMS was not sent.
+
+The migration directory contains two files prefixed `027`. Apply the files in dependency order: `027_net_sales_and_returns_summary.sql`, then `027_store_credit_ledger.sql`, followed by `028_store_credit_management.sql`, `029_store_credit_receipt_details.sql`, and `030_operations_workflows.sql`.
 
 ---
 
@@ -181,12 +191,16 @@ Visit [http://localhost:3000/sign-in](http://localhost:3000/sign-in) and log in 
 - `/dashboard` — Store operational metrics and sales overview
 - `/billing` — Fast POS checkout with barcode scanner, cart line edits, and instant invoice generation
 - `/invoices` — Invoice history with PDF printing (A4, A5, Thermal) and cancellation workflow
+- `/returns` — Item-level sales returns, credit notes, and refund or store-credit processing
+- `/register-close` — Daily Cash, UPI, and Card reconciliation against active invoices
+- `/store-credits` — Search credit balances, review activity, and view reconciliation
 
 ### Inventory & Supply Chain
 - `/products` — Live product catalog, stock counts, batch numbers, and manual Drug Schedule tagging
 - `/expiry-tracking` — Near-expiry (90-day window) and expired stock management
 - `/reorder` — Low-stock reorder dashboard and distributor Purchase Order (PO) generator
 - `/stock-movements` — Detailed stock audit trails (sales, manual adjustments, returns)
+- Purchase orders can be received from the reorder workflow, including received quantities and batch/expiry details.
 
 ### Performance & Clinical Insights
 - `/product-performance` — Sales velocity, fast-moving items, and slow-seller detection
@@ -199,9 +213,12 @@ Visit [http://localhost:3000/sign-in](http://localhost:3000/sign-in) and log in 
 - `/cancellations` — Invoice cancellation audit log with reason metrics and breakdown charts
 - `/customers` — Customer purchase history lookup by phone or name
 - `/audit-log` — Administrative audit events
+- `/sms-log` — Consent-based receipt delivery results (owner/admin)
 
 ### Management & Configuration
 - `/settings` — Store details, D.L. number, GSTIN, invoice paper layout (A4/A5/Thermal), and scanner audio preferences
+- `/settings/store-credits` — Store-credit expiry and branch redemption policy
+- `/settings/data` — Download a JSON branch data export (owner/admin)
 - `/team` — Store staff directory across assigned branches
 - `/admin/*` — Centralized administration console (Branches, Users, Cross-Branch Reports, Global Settings)
 
@@ -239,6 +256,16 @@ Leverages the `prescribed_by` field captured during billing:
 - **Cancellation Reason Logging:** Requires a mandatory cancellation note on invoice voiding.
 - **Audit Dashboard (`/cancellations`):** Tracks cancellation counts, total value voided, top cancellation reasons, and the identity of the staff member who executed the cancellation.
 
+### 6. Store Credits, Purchase Receiving & Register Close
+- **Store Credit:** Refund a return as store credit, apply eligible balances at checkout, and manage expiry, cross-branch policy, voids, redemption reversals, and reconciliation.
+- **Purchase Order Receiving:** Record partial or full supplier deliveries, including item quantities and batch/expiry details, against an existing order.
+- **Daily Register Close:** Save counted Cash, UPI, and Card totals for a business date and compare them with active invoice totals.
+
+### 7. Customer SMS Receipts & Data Export
+- **SMS Consent:** Save customer opt-in status and send invoice receipts only when consent is recorded. Twilio credentials are required; checkout remains saved if SMS delivery fails.
+- **SMS Delivery Log (`/sms-log`):** Owners and admins can inspect sent and failed receipt records.
+- **Backup & Export (`/settings/data`):** Owners and admins can download branch records in JSON, including customer and sales information.
+
 ---
 
 ## Database Migrations
@@ -263,6 +290,10 @@ All schema changes and security policies are versioned in `supabase/migrations/`
 | `025_product_schedule_type.sql` | Statutory drug schedule classification (`H1`, `H`) on products |
 | `026_sales_returns_credit_notes.sql` | Sales returns, partial item returns, credit notes, and atomic restock RPC |
 | `027_net_sales_and_returns_summary.sql` | Net sales revenue calculation deducting sales returns across all dashboards |
+| `027_store_credit_ledger.sql` | Store-credit balances, issuance on returns, and checkout redemption |
+| `028_store_credit_management.sql` | Credit expiry, same-branch or all-branch policy, voids, reversals, and reconciliation |
+| `029_store_credit_receipt_details.sql` | Authorized store-credit receipt details |
+| `030_operations_workflows.sql` | Lot snapshots, purchase order receiving, daily register closes, SMS consent, and delivery logs |
 
 ---
 
@@ -275,7 +306,7 @@ All schema changes and security policies are versioned in `supabase/migrations/`
    - `NEXT_PUBLIC_SUPABASE_URL`
    - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
    - `NEXT_PUBLIC_SITE_URL` (e.g. `https://billing.sreerama.com`)
-   - `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, and `TWILIO_FROM_NUMBER` (to enable opt-in invoice SMS)
+   - `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, and `TWILIO_FROM_NUMBER` (to enable consent-based invoice SMS)
 4. In your Supabase Dashboard under **Authentication → URL Configuration**, add your production domain to the **Redirect URLs**.
 5. Deploy.
 
@@ -297,10 +328,13 @@ src/
 │   ├── product-performance/  # Product sales velocity rankings
 │   ├── products/             # Product catalog & stock management
 │   ├── reorder/              # Low-stock reorder & Purchase Order generator
-│   ├── returns/              # Sales returns & Credit Notes management
+│   ├── register-close/       # Daily payment reconciliation
+│   ├── returns/              # Sales returns, credit notes & store-credit issuance
 │   ├── schedule-h/           # Schedule H & H1 Drug Regulatory Register
-│   ├── settings/             # Store details & invoice format preferences
+│   ├── settings/             # Store settings, credit policy & data export
 │   ├── stock-movements/      # Stock movement audit ledger
+│   ├── sms-log/              # Customer receipt delivery log
+│   ├── store-credits/        # Store-credit ledger and reconciliation
 │   └── team/                 # Multi-branch staff directory
 ├── components/
 │   ├── app-provider.tsx      # App-wide global state and branch scope
@@ -311,7 +345,7 @@ src/
 │   ├── sound.ts              # Web Audio API scanner beep generator
 │   └── supabase.ts           # Supabase browser client initialization
 └── supabase/
-    └── migrations/           # Versioned SQL migrations (001 to 025)
+    └── migrations/           # Versioned SQL migrations (001 to 030)
 ```
 
 ---
@@ -332,7 +366,8 @@ src/
 | **User sees "Access Restricted"** | Verify that the user's UUID exists in the `public.profiles` table with the appropriate role (`owner`, `admin`, or `billing`). |
 | **Owner cannot view multiple branches** | Ensure rows exist in `public.owner_store_access` linking the owner's `user_id` to each assigned `store_id`. |
 | **Barcode camera scanner does not open** | Ensure the application is served over HTTPS or `localhost` and camera permissions are granted in the browser. |
-| **Database missing column error** | Run all migration files up to `027_net_sales_and_returns_summary.sql` in sequential order in the Supabase SQL Editor. |
+| **Database missing column or function error** | Apply all migrations through `030_operations_workflows.sql` in dependency order; apply `027_net_sales_and_returns_summary.sql` before `027_store_credit_ledger.sql`. |
+| **Build fails on a route `runtime` export** | This project enables Next.js Cache Components. Remove `export const runtime` from the route; Cache Components uses the default Node.js runtime and does not support that route segment config. |
 
 ---
 

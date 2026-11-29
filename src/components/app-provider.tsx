@@ -21,6 +21,14 @@ import {
   Summary,
 } from "@/components/shared";
 
+export type AppNotificationType = "loading" | "success" | "error" | "info";
+export type NewAppNotification = {
+  type: AppNotificationType;
+  title: string;
+  message?: string;
+};
+export type AppNotification = NewAppNotification & { id: string };
+
 type AppContextValue = {
   client: ReturnType<typeof createSupabaseBrowserClient>;
   loggedIn: boolean;
@@ -33,6 +41,10 @@ type AppContextValue = {
   summary: Summary;
   branchSummaries: BranchSummary[];
   paymentSummary: PaymentSummary[];
+  notifications: AppNotification[];
+  notify: (notification: NewAppNotification) => string;
+  updateNotification: (id: string, notification: NewAppNotification) => void;
+  dismissNotification: (id: string) => void;
   refresh: () => Promise<void>;
   switchBranch: (storeId: string) => Promise<void>;
   setAllBranchesView: (showAllBranches: boolean) => void;
@@ -61,6 +73,25 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   });
   const [branchSummaries, setBranchSummaries] = useState<BranchSummary[]>([]);
   const [paymentSummary, setPaymentSummary] = useState<PaymentSummary[]>([]);
+  const [notifications, setNotifications] = useState<AppNotification[]>([]);
+
+  const dismissNotification = useCallback((id: string) => {
+    setNotifications((current) => current.filter((notification) => notification.id !== id));
+  }, []);
+  const updateNotification = useCallback((id: string, notification: NewAppNotification) => {
+    setNotifications((current) => current.map((item) => item.id === id ? { ...notification, id } : item));
+    if (notification.type !== "loading") {
+      window.setTimeout(() => dismissNotification(id), notification.type === "error" ? 6000 : 4000);
+    }
+  }, [dismissNotification]);
+  const notify = useCallback((notification: NewAppNotification) => {
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    setNotifications((current) => [...current, { ...notification, id }].slice(-4));
+    if (notification.type !== "loading") {
+      window.setTimeout(() => dismissNotification(id), notification.type === "error" ? 6000 : 4000);
+    }
+    return id;
+  }, [dismissNotification]);
 
   const refresh = useCallback(
     async (showAllBranches = allBranches) => {
@@ -297,6 +328,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       summary,
       branchSummaries,
       paymentSummary,
+      notifications,
+      notify,
+      updateNotification,
+      dismissNotification,
       refresh,
       switchBranch,
       setAllBranchesView,
@@ -317,6 +352,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       summary,
       branchSummaries,
       paymentSummary,
+      notifications,
+      notify,
+      updateNotification,
+      dismissNotification,
       refresh,
       switchBranch,
       setAllBranchesView,

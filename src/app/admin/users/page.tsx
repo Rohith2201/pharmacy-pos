@@ -20,7 +20,7 @@ type Branch = { id: string; name: string };
 type OwnerBranchAccess = { user_id: string; store_id: string };
 
 export default function AdminUsersPage() {
-  const { client, profile } = useApp();
+  const { client, profile, notify, updateNotification } = useApp();
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [branches, setBranches] = useState<Branch[]>([]);
   const [ownerBranches, setOwnerBranches] = useState<Record<string, string[]>>(
@@ -74,7 +74,7 @@ export default function AdminUsersPage() {
   }, [client, profile?.role, storeId]);
 
   useEffect(() => {
-    void loadUsers();
+    void Promise.resolve().then(() => void loadUsers());
   }, [loadUsers]);
 
   async function saveUser(event: FormEvent) {
@@ -82,6 +82,7 @@ export default function AdminUsersPage() {
     if (!client || !userId.trim() || !storeId) return;
     setMessage("");
     setError("");
+    const notificationId = notify({ type: "loading", title: "Saving user access", message: "Updating role and branch access…" });
     const { error: saveError } = await client.rpc("admin_upsert_user_profile", {
       target_user_id: userId.trim(),
       target_store_id: storeId,
@@ -91,9 +92,13 @@ export default function AdminUsersPage() {
       target_phone_number: phoneNumber,
       target_address: address,
     });
-    if (saveError) setError(saveError.message);
+    if (saveError) {
+      setError(saveError.message);
+      updateNotification(notificationId, { type: "error", title: "User access not saved", message: saveError.message });
+    }
     else {
       setMessage("User access saved.");
+      updateNotification(notificationId, { type: "success", title: "User access saved", message: "The role and branch assignment were updated." });
       setUserId("");
       setDisplayName("");
       setContactEmail("");

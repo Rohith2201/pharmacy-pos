@@ -13,6 +13,7 @@ import {
 import { inr } from "@/components/shared";
 import { createSupabaseBrowserClient } from "@/lib/supabase";
 import { downloadCreditNotePDF } from "@/lib/credit-note-pdf";
+import { useApp } from "@/components/app-provider";
 
 type ReturnableItem = {
   invoice_item_id: string;
@@ -57,6 +58,7 @@ export function SalesReturnModal({
   onClose: () => void;
   onSuccess?: () => void;
 }) {
+  const { notify, updateNotification } = useApp();
   const client = useMemo(() => createSupabaseBrowserClient(), []);
 
   const [loading, setLoading] = useState(true);
@@ -108,7 +110,7 @@ export function SalesReturnModal({
         // Fallback: Query invoice_items directly
         const { data: invItems, error: itemsErr } = await client
           .from("invoice_items")
-          .select("id, product_id, product_name, hsn_code, gst_rate, price, quantity, line_total, products(batch)")
+          .select("id, product_id, product_name, hsn_code, gst_rate, price, quantity, line_total, batch, expiry_date")
           .eq("invoice_id", invoice.id);
 
         if (itemsErr) {
@@ -122,10 +124,7 @@ export function SalesReturnModal({
               hsn_code: String(row.hsn_code || ""),
               gst_rate: Number(row.gst_rate) || 0,
               price: Number(row.price) || 0,
-              batch:
-                typeof row.products === "object" && row.products !== null && "batch" in row.products
-                  ? String((row.products as { batch?: string }).batch || "—")
-                  : "—",
+              batch: String(row.batch || "—"),
               original_quantity: Number(row.quantity),
               already_returned_quantity: 0,
               returnable_quantity: Number(row.quantity),
@@ -186,6 +185,7 @@ export function SalesReturnModal({
 
     setSubmitting(true);
     setError("");
+    const notificationId = notify({ type: "loading", title: "Processing return", message: "Saving the credit note and updating stock…" });
 
     const payload = selectedItems.map((item) => ({
       invoice_item_id: item.invoice_item_id,
@@ -206,6 +206,7 @@ export function SalesReturnModal({
 
     if (submitErr) {
       setError(submitErr.message);
+      updateNotification(notificationId, { type: "error", title: "Return not processed", message: submitErr.message });
       setSubmitting(false);
       return;
     }
@@ -256,6 +257,7 @@ export function SalesReturnModal({
     });
 
     setSubmitting(false);
+    updateNotification(notificationId, { type: "success", title: "Return processed", message: `Credit note ${returnResult?.credit_note_no || "created"}.` });
     onSuccess?.();
     onClose();
   }

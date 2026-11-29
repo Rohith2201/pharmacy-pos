@@ -15,6 +15,7 @@ import {
   CheckSquare,
   Square,
   Lock,
+  ClipboardList,
 } from "lucide-react";
 import { jsPDF } from "jspdf";
 import { useRecordsPagination } from "@/components/records-pagination";
@@ -22,6 +23,7 @@ import { RecordsFilterBar } from "@/components/records-filter-bar";
 import * as XLSX from "xlsx";
 import { Branch, inr, Profile } from "@/components/shared";
 import { createSupabaseBrowserClient } from "@/lib/supabase";
+import { useApp } from "@/components/app-provider";
 
 type ProductRow = {
   id: string;
@@ -29,12 +31,29 @@ type ProductRow = {
   barcode: string;
   company: string | null;
   batch: string | null;
+  expiry_date: string | null;
   category: "Medical" | "Fancy";
   price: number;
   stock: number;
   low_stock_threshold: number;
   store_id: string;
   store_name: string;
+};
+
+type PurchaseOrder = {
+  id: string;
+  order_no: string;
+  supplier: string;
+  status: string;
+  created_at: string;
+  purchase_order_items: Array<{
+    id: string;
+    product_name: string;
+    ordered_quantity: number;
+    received_quantity: number;
+    batch: string | null;
+    expiry_date: string | null;
+  }>;
 };
 
 type ReorderItem = ProductRow & {
@@ -61,6 +80,7 @@ export function ReorderPanel({
   branches: Branch[];
   allBranches: boolean;
 }) {
+  const { notify, updateNotification } = useApp();
   const client = useMemo(() => createSupabaseBrowserClient(), []);
   const isAdmin = profile?.role === "admin";
 
@@ -72,6 +92,10 @@ export function ReorderPanel({
   );
   const [search, setSearch] = useState("");
   const [branchFilter, setBranchFilter] = useState("");
+  const [purchaseOrders, setPurchaseOrders] = useState<PurchaseOrder[]>([]);
+  const [supplierName, setSupplierName] = useState("");
+  const [savingOrder, setSavingOrder] = useState(false);
+  const [orderMessage, setOrderMessage] = useState("");
 
   const [storeInfo, setStoreInfo] = useState<StoreInfo>({
     store_name: "Sree Rama Medical & Fancy Stores",
@@ -115,7 +139,7 @@ export function ReorderPanel({
       let prodQuery = client!
         .from("products")
         .select(
-          "id, name, barcode, company, batch, category, price, stock, low_stock_threshold, store_id, stores(name)",
+          "id, name, barcode, company, batch, expiry_date, category, price, stock, low_stock_threshold, store_id, stores(name)",
         )
         .eq("active", true)
         .order("name");
@@ -136,6 +160,15 @@ export function ReorderPanel({
         setLoading(false);
         return;
       }
+
+      const { data: orderData } = await client!
+        .from("purchase_orders")
+        .select(
+          "id,order_no,supplier,status,created_at,purchase_order_items(id,product_name,ordered_quantity,received_quantity,batch,expiry_date)",
+        )
+        .order("created_at", { ascending: false })
+        .limit(20);
+      setPurchaseOrders((orderData || []) as unknown as PurchaseOrder[]);
 
       // 3. Fetch invoices for the last 7 days to calculate sales velocity
       const sevenDaysAgo = new Date();
@@ -164,6 +197,7 @@ export function ReorderPanel({
         barcode: string;
         company: string | null;
         batch: string | null;
+        expiry_date: string | null;
         category: "Medical" | "Fancy";
         price: number;
         stock: number;
@@ -198,6 +232,7 @@ export function ReorderPanel({
             barcode: p.barcode,
             company: p.company?.trim() || "Unassigned Distributor",
             batch: p.batch,
+            expiry_date: p.expiry_date,
             category: p.category,
             price: p.price,
             stock: p.stock,
@@ -294,6 +329,82 @@ export function ReorderPanel({
     0,
   );
   const totalOrderUnits = selectedItems.reduce((sum, i) => sum + i.orderQty, 0);
+
+  async function savePurchaseOrder() {
+    const activeStoreId = profile?.active_store_id || profile?.store_id;
+    const orderItems = selectedItems.filter(
+      (item) => item.store_id === activeStoreId && item.orderQty > 0,
+    );
+    const supplier =
+      supplierName.trim() || (selectedCompany !== "ALL" ? selectedCompany : "");
+    if (!client || !supplier || orderItems.length === 0) {
+      setOrderMessage(
+        "Choose a supplier and select products from the active branch.",
+      );
+      return;
+    }
+    setSavingOrder(true);
+    setOrderMessage("");
+    const notificationId = notify({ type: "loading", title: "Saving purchase order", message: "Creating the supplier order…" });
+    try {
+      const { error: saveError } = await client.rpc("create_purchase_order", {
+        supplier_input: supplier,
+        items_input: orderItems.map((item) => ({
+          product_id: item.id,
+          quantity: item.orderQty,
+          unit_cost: item.price,
+          batch: item.batch,
+          expiry_date: item.expiry_date,
+        })),
+      });
+      if (saveError) throw saveError;
+      updateNotification(notificationId, { type: "success", title: "Purchase order saved", message: "Receive stock against it when the delivery arrives." });
+      setSupplierName("");
+      await fetchData();
+    } catch (err) {
+      const detail = err instanceof Error ? err.message : "Could not save the purchase order.";
+      setOrderMessage(detail);
+      updateNotification(notificationId, { type: "error", title: "Purchase order not saved", message: detail });
+    } finally {
+      setSavingOrder(false);
+    }
+  }
+
+  async function receivePurchaseOrderItem(
+    item: PurchaseOrder["purchase_order_items"][number],
+  ) {
+    if (!client) return;
+    const outstanding = item.ordered_quantity - item.received_quantity;
+    const input = window.prompt(
+      `Quantity received for ${item.product_name} (up to ${outstanding})`,
+      String(outstanding),
+    );
+    if (input === null) return;
+    const quantity = Number(input);
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > outstanding) {
+      setOrderMessage(`Enter a whole quantity from 1 to ${outstanding}.`);
+      return;
+    }
+    const notificationId = notify({ type: "loading", title: "Receiving stock", message: `Adding ${quantity} units of ${item.product_name}…` });
+    try {
+      const { error: receiveError } = await client.rpc(
+        "receive_purchase_order_item",
+        {
+          order_item_id_input: item.id,
+          received_quantity_input: quantity,
+          batch_input: item.batch,
+          expiry_date_input: item.expiry_date,
+        },
+      );
+      if (receiveError) throw receiveError;
+      updateNotification(notificationId, { type: "success", title: "Stock received", message: `${quantity} units received for ${item.product_name}.` });
+      await fetchData();
+    } catch (err) {
+      const detail = err instanceof Error ? err.message : "Could not receive the stock.";
+      setOrderMessage(detail);
+      updateNotification(notificationId, { type: "error", title: "Stock not received", message: detail });
+    }
+  }
 
   // Toggle selection
   function toggleSelect(id: string) {
@@ -711,6 +822,24 @@ export function ReorderPanel({
 
         {/* Action Buttons */}
         <div className="flex flex-wrap items-center gap-2">
+          <input
+            aria-label="Purchase order supplier"
+            value={supplierName}
+            onChange={(event) => setSupplierName(event.target.value)}
+            placeholder={
+              selectedCompany === "ALL" ? "Supplier name" : selectedCompany
+            }
+            className="w-40 rounded-xl bg-slate-100 px-3 py-2 text-xs text-slate-700 dark:bg-slate-800 dark:text-slate-200"
+          />
+          <button
+            type="button"
+            onClick={() => void savePurchaseOrder()}
+            disabled={savingOrder || selectedItems.length === 0}
+            className="flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+          >
+            <ClipboardList size={14} />
+            {savingOrder ? "Saving…" : "Save Purchase Order"}
+          </button>
           <button
             onClick={fetchData}
             disabled={loading}
@@ -737,6 +866,15 @@ export function ReorderPanel({
           </button>
         </div>
       </div>
+
+      {orderMessage && (
+        <p
+          role="status"
+          className="rounded-xl bg-blue-50 px-4 py-3 text-sm text-blue-800 dark:bg-blue-950/30 dark:text-blue-200"
+        >
+          {orderMessage}
+        </p>
+      )}
 
       {/* KPI Cards */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -1084,6 +1222,68 @@ export function ReorderPanel({
         )}
       </div>
       {filtered.length > 0 && pagination}
+
+      {purchaseOrders.length > 0 && (
+        <section className="space-y-3 rounded-2xl bg-white p-5 shadow-sm dark:bg-slate-900">
+          <div>
+            <h2 className="font-semibold">Purchase order receiving</h2>
+            <p className="text-xs text-slate-500">
+              Record full or partial deliveries. Received units update stock and
+              its movement history.
+            </p>
+          </div>
+          <div className="space-y-3">
+            {purchaseOrders.map((order) => (
+              <div
+                key={order.id}
+                className="rounded-xl bg-slate-50 p-4 dark:bg-slate-800/60"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="font-semibold">
+                      {order.order_no}{" "}
+                      <span className="ml-2 text-xs font-normal text-slate-500">
+                        {order.supplier}
+                      </span>
+                    </p>
+                    <p className="text-xs capitalize text-slate-500">
+                      {order.status.replaceAll("_", " ")} ·{" "}
+                      {new Date(order.created_at).toLocaleDateString("en-IN")}
+                    </p>
+                  </div>
+                </div>
+                <div className="mt-3 divide-y divide-slate-200 dark:divide-slate-700">
+                  {order.purchase_order_items.map((item) => (
+                    <div
+                      key={item.id}
+                      className="flex flex-wrap items-center justify-between gap-3 py-2 text-sm"
+                    >
+                      <span>
+                        {item.product_name}{" "}
+                        <span className="text-xs text-slate-500">
+                          {item.received_quantity}/{item.ordered_quantity}{" "}
+                          received{item.batch ? ` · batch ${item.batch}` : ""}
+                          {item.expiry_date ? ` · exp ${item.expiry_date}` : ""}
+                        </span>
+                      </span>
+                      {item.received_quantity < item.ordered_quantity &&
+                        order.status !== "cancelled" && (
+                          <button
+                            type="button"
+                            onClick={() => void receivePurchaseOrderItem(item)}
+                            className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700"
+                          >
+                            Receive
+                          </button>
+                        )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

@@ -28,7 +28,7 @@ type Movement = {
 };
 
 export default function StockMovementsPage() {
-  const { client, profile, branches, allBranches } = useApp();
+  const { client, profile, branches, allBranches, notify, updateNotification } = useApp();
   const [products, setProducts] = useState<Product[]>([]);
   const [rows, setRows] = useState<Movement[]>([]);
   const [productId, setProductId] = useState("");
@@ -98,7 +98,7 @@ export default function StockMovementsPage() {
   }, [client, profile, branches, allBranches]);
 
   useEffect(() => {
-    void load();
+    void Promise.resolve().then(() => void load());
   }, [load]);
 
   async function adjust(event: FormEvent) {
@@ -114,20 +114,24 @@ export default function StockMovementsPage() {
       setError("Enter a non-zero whole number quantity change.");
       return;
     }
-    const { error: rpcError } = await client.rpc("admin_adjust_stock", {
-      target_product_id: productId,
-      quantity_change_input: delta,
-      reason_input: reason,
-    });
-    if (rpcError) {
-      setError(rpcError.message);
-      return;
+    const notificationId = notify({ type: "loading", title: "Saving stock adjustment", message: "Recording the quantity change…" });
+    try {
+      const { error: rpcError } = await client.rpc("admin_adjust_stock", {
+        target_product_id: productId,
+        quantity_change_input: delta,
+        reason_input: reason,
+      });
+      if (rpcError) throw rpcError;
+      updateNotification(notificationId, { type: "success", title: "Stock adjusted", message: "The stock movement was recorded." });
+      setQuantity("");
+      setReason("");
+      setAdjustmentOpen(false);
+      await load();
+    } catch (err) {
+      const detail = err instanceof Error ? err.message : "Could not save the stock adjustment.";
+      setError(detail);
+      updateNotification(notificationId, { type: "error", title: "Stock adjustment failed", message: detail });
     }
-    setMessage("Stock adjusted and recorded.");
-    setQuantity("");
-    setReason("");
-    setAdjustmentOpen(false);
-    await load();
   }
 
   const filteredRows = rows.filter((row) => {

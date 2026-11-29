@@ -11,7 +11,7 @@ type CreditPolicy = {
 };
 
 export default function StoreCreditSettingsPage() {
-  const { client, profile } = useApp();
+  const { client, profile, notify, updateNotification } = useApp();
   const canManage = profile?.role === "owner" || profile?.role === "admin";
   const [policy, setPolicy] = useState<CreditPolicy>({
     expiry_days: null,
@@ -41,7 +41,7 @@ export default function StoreCreditSettingsPage() {
   }, [client]);
 
   useEffect(() => {
-    void loadPolicy();
+    void Promise.resolve().then(() => void loadPolicy());
   }, [loadPolicy]);
 
   async function savePolicy() {
@@ -49,13 +49,19 @@ export default function StoreCreditSettingsPage() {
     setSaving(true);
     setMessage("");
     setError("");
+    const notificationId = notify({ type: "loading", title: "Saving store credit policy", message: "Updating branch rules…" });
     const { error: saveError } = await client.rpc("update_store_credit_policy", {
       expiry_days_input: policy.expiry_days,
       branch_policy_input: policy.branch_policy,
     });
     setSaving(false);
-    if (saveError) setError(saveError.message);
-    else setMessage("Policy saved. It applies to new credits issued by this branch.");
+    if (saveError) {
+      setError(saveError.message);
+      updateNotification(notificationId, { type: "error", title: "Policy not saved", message: saveError.message });
+    } else {
+      setMessage("");
+      updateNotification(notificationId, { type: "success", title: "Store credit policy saved", message: "The new rules apply to credits issued by this branch." });
+    }
   }
 
   return (

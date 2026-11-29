@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase";
 import { CartLine, Product, inr } from "@/components/shared";
+import { useApp } from "@/components/app-provider";
 
 type BarcodeDetectorLike = {
   detect: (source: HTMLVideoElement) => Promise<Array<{ rawValue: string }>>;
@@ -34,6 +35,7 @@ export function Billing({
   products: Product[];
   onSaved: () => void;
 }) {
+  const { notify, updateNotification } = useApp();
   const client = useMemo(() => createSupabaseBrowserClient(), []);
   const [query, setQuery] = useState("");
   const [cart, setCart] = useState<CartLine[]>([]);
@@ -41,6 +43,7 @@ export function Billing({
   const [mode, setMode] = useState<"Cash" | "UPI" | "Card">("UPI");
   const [customer, setCustomer] = useState("");
   const [phone, setPhone] = useState("");
+  const [smsOptIn, setSmsOptIn] = useState(false);
   const [creditBalance, setCreditBalance] = useState<number | null>(null);
   const [creditHistory, setCreditHistory] = useState<StoreCreditHistoryEntry[]>([]);
   const [creditNameMatches, setCreditNameMatches] = useState<string[]>([]);
@@ -212,8 +215,9 @@ export function Billing({
     }
     setSaving(true);
     setMessage("");
+    const notificationId = notify({ type: "loading", title: "Saving invoice", message: "Updating stock and creating the invoice…" });
     try {
-      const { error } = await client.rpc("create_invoice_with_store_credit", {
+      const { data: invoice, error } = await client.rpc("create_invoice_with_store_credit", {
         line_items: cart.map((p) => ({
           product_id: p.id,
           quantity: p.quantity,
@@ -226,12 +230,48 @@ export function Billing({
         payment_mode_input: mode,
         discount_percent_input: discountValue,
       });
-      if (error) setMessage(error.message);
-      else {
-        setMessage("Invoice saved successfully.");
+      if (error) {
+        setMessage(error.message);
+        updateNotification(notificationId, { type: "error", title: "Invoice not saved", message: error.message });
+      } else {
+        let smsStatus = "";
+        if (smsOptIn && phone.trim()) {
+          const { error: consentError } = await client.rpc("save_customer_sms_consent", {
+            phone_input: phone,
+            consent_input: true,
+          });
+          if (consentError) {
+            smsStatus = ` SMS not sent: ${consentError.message}`;
+          } else {
+            try {
+              const { data: sessionData } = await client.auth.getSession();
+              const smsResponse = await fetch("/api/customer-sms", {
+                method: "POST",
+                headers: {
+                  "Content-Type": "application/json",
+                  Authorization: `Bearer ${sessionData.session?.access_token || ""}`,
+                },
+                body: JSON.stringify({ invoice_id: invoice?.id }),
+              });
+              const smsResult = await smsResponse.json().catch(() => ({}));
+              smsStatus = smsResponse.ok
+                ? "SMS receipt sent."
+                : `SMS not sent: ${smsResult.error || "Unable to send receipt."}`;
+            } catch {
+              smsStatus = "SMS not sent: Unable to reach the SMS service.";
+            }
+          }
+        }
+        setMessage("");
+        updateNotification(notificationId, {
+          type: smsStatus.startsWith("SMS not sent") ? "info" : "success",
+          title: smsStatus.startsWith("SMS not sent") ? "Invoice saved; SMS not sent" : "Invoice saved",
+          message: smsStatus || "Stock and payment were recorded.",
+        });
         setCart([]);
         setCustomer("");
         setPhone("");
+        setSmsOptIn(false);
         setCreditBalance(null);
         setCreditHistory([]);
         setCreditNameMatches([]);
@@ -241,6 +281,10 @@ export function Billing({
         setDiscount("0");
         onSaved();
       }
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : "Unexpected error while saving the invoice.";
+      setMessage(detail);
+      updateNotification(notificationId, { type: "error", title: "Invoice not saved", message: detail });
     } finally {
       setSaving(false);
     }
@@ -257,6 +301,9 @@ export function Billing({
     onSaved,
     phone,
     prescribedBy,
+    smsOptIn,
+    notify,
+    updateNotification,
   ]);
   useEffect(() => {
     const listener = (e: KeyboardEvent) => {
@@ -494,6 +541,16 @@ export function Billing({
                   placeholder="Customer phone (optional)"
                   className="w-full rounded-lg border px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-800"
                 />
+                <label className="flex items-start gap-2 text-xs text-slate-600 dark:text-slate-300 sm:col-span-2 xl:col-span-1">
+                  <input
+                    type="checkbox"
+                    checked={smsOptIn}
+                    disabled={!phone.trim()}
+                    onChange={(event) => setSmsOptIn(event.target.checked)}
+                    className="mt-0.5 accent-blue-600"
+                  />
+                  Customer agrees to receive this invoice by SMS.
+                </label>
                 <div className="sm:col-span-2 xl:col-span-1">
                   <button
                     type="button"

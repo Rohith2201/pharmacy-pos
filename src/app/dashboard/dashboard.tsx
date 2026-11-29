@@ -6,6 +6,7 @@ import {
   Package,
   ShoppingCart,
 } from "lucide-react";
+import Link from "next/link";
 import {
   Area,
   AreaChart,
@@ -48,7 +49,20 @@ export function Dashboard({
   allBranches: boolean;
 }) {
   const payments = paymentSummary ?? [];
-  const low = products.filter((p) => p.stock <= 10);
+  const low = products.filter((p) => p.stock <= (p.low_stock_threshold ?? 5));
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const expiringSoon = products
+    .filter((product) => product.expiry_date && product.stock > 0)
+    .map((product) => ({
+      ...product,
+      daysLeft: Math.ceil(
+        (new Date(`${product.expiry_date}T00:00:00`).getTime() - today.getTime()) /
+          86_400_000,
+      ),
+    }))
+    .filter((product) => product.daysLeft <= 90)
+    .sort((a, b) => a.daysLeft - b.daysLeft);
   const chart = invoices
     .slice(0, 7)
     .reverse()
@@ -381,8 +395,8 @@ export function Dashboard({
           </div>
         </div>
       </div>
-      <div className="grid gap-5 xl:grid-cols-2">
-        <div className="rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+      <div className="grid gap-5 xl:grid-cols-4">
+        <div className="rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900 xl:col-span-2">
           <h2 className="border-b border-slate-100 p-5 font-semibold dark:border-slate-800">
             Recent invoices
           </h2>
@@ -402,23 +416,42 @@ export function Dashboard({
           ))}
         </div>
         <div className="rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <h2 className="border-b border-slate-100 p-5 font-semibold dark:border-slate-800">
-            Low stock alerts
-          </h2>
+          <div className="flex items-center justify-between border-b border-slate-100 p-5 dark:border-slate-800">
+            <h2 className="font-semibold">Low stock alerts ({low.length})</h2>
+            <Link href="/reorder" className="text-xs font-semibold text-blue-600 hover:underline dark:text-blue-400">Reorder</Link>
+          </div>
           {low.length ? (
-            low.map((p) => (
+            low.slice(0, 5).map((p) => (
               <div
                 key={p.id}
                 className="flex justify-between border-b border-slate-100 px-5 py-4 last:border-0 dark:border-slate-800"
               >
                 <span className="text-sm">{p.name}</span>
-                <b className="text-sm text-red-600">{p.stock} left</b>
+                <b className="text-sm text-red-600">{p.stock} / {p.low_stock_threshold ?? 5}</b>
               </div>
             ))
           ) : (
             <p className="p-5 text-sm text-slate-500">
               All products have healthy stock.
             </p>
+          )}
+        </div>
+        <div className="rounded-2xl border border-amber-200 bg-white shadow-sm dark:border-amber-900 dark:bg-slate-900">
+          <div className="flex items-center justify-between border-b border-amber-100 p-5 dark:border-amber-900/50">
+            <h2 className="font-semibold">Expiry alerts ({expiringSoon.length})</h2>
+            <Link href="/expiry-tracking" className="text-xs font-semibold text-amber-700 hover:underline dark:text-amber-300">Review</Link>
+          </div>
+          {expiringSoon.length ? (
+            expiringSoon.slice(0, 5).map((product) => (
+              <div key={product.id} className="flex justify-between gap-2 border-b border-amber-50 px-5 py-3 last:border-0 dark:border-slate-800">
+                <span className="truncate text-sm">{product.name}</span>
+                <b className={`shrink-0 text-xs ${product.daysLeft < 0 ? "text-rose-600" : "text-amber-700 dark:text-amber-300"}`}>
+                  {product.daysLeft < 0 ? `${Math.abs(product.daysLeft)}d overdue` : `${product.daysLeft}d`}
+                </b>
+              </div>
+            ))
+          ) : (
+            <p className="p-5 text-sm text-slate-500">No stocked items expire within 90 days.</p>
           )}
         </div>
       </div>

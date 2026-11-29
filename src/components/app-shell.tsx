@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   BarChart3,
-  Bell,
   Building2,
   CalendarClock,
   ChevronDown,
@@ -30,9 +29,16 @@ import {
   RotateCcw,
   CreditCard,
   Settings2,
+  CalendarCheck,
+  FileDown,
+  MessageSquareText,
+  CheckCircle2,
+  CircleAlert,
+  Info,
+  LoaderCircle,
 } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
-import { useApp } from "@/components/app-provider";
+import { useApp, type AppNotification } from "@/components/app-provider";
 
 const navigation = [
   ["Dashboard", LayoutDashboard, "/dashboard"],
@@ -46,6 +52,7 @@ const navigation = [
   ["Invoice history", FileText, "/invoices"],
   ["Customer history", History, "/customers"],
   ["Stock movements", Package, "/stock-movements"],
+  ["Register close", CalendarCheck, "/register-close"],
   ["Audit log", ClipboardList, "/audit-log"],
   ["Cancellations", FileX2, "/cancellations"],
   ["Sales returns", RotateCcw, "/returns"],
@@ -53,6 +60,8 @@ const navigation = [
   ["Store credit policy", Settings2, "/settings/store-credits"],
   ["Schedule H / H1 register", ShieldCheck, "/schedule-h"],
   ["Settings", Settings, "/settings"],
+  ["Data export", FileDown, "/settings/data"],
+  ["SMS delivery", MessageSquareText, "/sms-log"],
 ] as const;
 
 const billingNavigation = [
@@ -62,11 +71,44 @@ const billingNavigation = [
   ["Expiry tracking", CalendarClock, "/expiry-tracking"],
   ["Invoice history", FileText, "/invoices"],
   ["Sales returns", RotateCcw, "/returns"],
+  ["Register close", CalendarCheck, "/register-close"],
   ["Store credits", CreditCard, "/store-credits"],
 ] as const;
 
 const ownerNavigation = [...navigation, ["Team", UsersIcon, "/team"]] as const;
 const ALL_BRANCHES = "__all_branches__";
+
+function NotificationViewport({
+  notifications,
+  onDismiss,
+}: {
+  notifications: AppNotification[];
+  onDismiss: (id: string) => void;
+}) {
+  if (!notifications.length) return null;
+  return (
+    <div aria-live="polite" aria-relevant="additions text" className="pointer-events-none fixed bottom-4 right-4 z-[60] flex max-h-[calc(100dvh-2rem)] w-96 max-w-[calc(100vw-2rem)] flex-col gap-2 overflow-y-auto">
+      {notifications.map((notification) => {
+        const Icon = notification.type === "loading" ? LoaderCircle
+          : notification.type === "success" ? CheckCircle2
+            : notification.type === "error" ? CircleAlert : Info;
+        const color = notification.type === "success" ? "text-emerald-600 dark:text-emerald-400"
+          : notification.type === "error" ? "text-rose-600 dark:text-rose-400"
+            : notification.type === "loading" ? "text-blue-600 dark:text-blue-400" : "text-slate-500";
+        return (
+          <div key={notification.id} role={notification.type === "error" ? "alert" : "status"} className="pointer-events-auto flex items-start gap-3 rounded-xl bg-white p-4 shadow-xl ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-700">
+            <Icon size={19} className={`mt-0.5 shrink-0 ${color} ${notification.type === "loading" ? "animate-spin" : ""}`} />
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">{notification.title}</p>
+              {notification.message && <p className="mt-0.5 break-words text-xs text-slate-600 dark:text-slate-300">{notification.message}</p>}
+            </div>
+            {notification.type !== "loading" && <button type="button" aria-label="Dismiss notification" onClick={() => onDismiss(notification.id)} className="-mr-1 -mt-1 rounded p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"><X size={15} /></button>}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 
 const adminNavigation = [
   ["Admin dashboard", BarChart3, "/admin/dashboard"],
@@ -82,6 +124,7 @@ const adminNavigation = [
   ["Reports", BarChart3, "/admin/reports"],
   ["Users", Settings, "/admin/users"],
   ["Stock movements", Package, "/stock-movements"],
+  ["Register close", CalendarCheck, "/register-close"],
   ["Audit log", ClipboardList, "/audit-log"],
   ["Cancellations", FileX2, "/admin/cancellations"],
   ["Sales returns", RotateCcw, "/returns"],
@@ -89,6 +132,8 @@ const adminNavigation = [
   ["Store credit policy", Settings2, "/settings/store-credits"],
   ["Schedule H / H1 register", ShieldCheck, "/schedule-h"],
   ["Settings", Settings, "/admin/settings"],
+  ["Data export", FileDown, "/settings/data"],
+  ["SMS delivery", MessageSquareText, "/sms-log"],
 ] as const;
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -98,6 +143,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     profile,
     branches,
     allBranches,
+    notifications,
+    dismissNotification,
     switchBranch,
     setAllBranchesView,
     signOut,
@@ -107,7 +154,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [dark, setDark] = useState(false);
   const [mobile, setMobile] = useState(false);
   const [openNavigationGroup, setOpenNavigationGroup] = useState("");
-  const [showNotifications, setShowNotifications] = useState(false);
   const [mounted, setMounted] = useState(false);
   const shellProfile = mounted ? profile : null;
   const section = pathname.startsWith("/admin/branch/")
@@ -435,24 +481,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </p>
               </div>
               <div className="flex items-center gap-1">
-                <div className="relative">
-                  <button
-                    onClick={() => setShowNotifications((value) => !value)}
-                    className="grid h-8 w-8 place-items-center rounded-lg text-slate-500 hover:bg-white dark:hover:bg-slate-800"
-                    aria-label="Notifications"
-                    title="Notifications"
-                  >
-                    <Bell size={16} />
-                  </button>
-                  {showNotifications && (
-                    <div className="absolute bottom-10 right-0 z-50 w-52 rounded-xl border bg-white p-3 text-xs shadow-lg dark:border-slate-700 dark:bg-slate-900">
-                      <p className="font-semibold">Notifications</p>
-                      <p className="mt-1 text-slate-500">
-                        You’re all caught up.
-                      </p>
-                    </div>
-                  )}
-                </div>
                 <button
                   onClick={toggleTheme}
                   className="grid h-8 w-8 place-items-center rounded-lg text-slate-500 hover:bg-white dark:hover:bg-slate-800"
@@ -490,6 +518,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <p className="text-slate-500">Loading your store...</p>
           </div>
         )}
+        <NotificationViewport notifications={notifications} onDismiss={dismissNotification} />
       </div>
     </div>
   );

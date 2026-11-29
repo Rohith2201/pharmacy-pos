@@ -82,6 +82,9 @@ Create a `.env.local` file in the root directory:
 NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-or-publishable-key
 NEXT_PUBLIC_SITE_URL=http://localhost:3000
+TWILIO_ACCOUNT_SID=your-twilio-account-sid
+TWILIO_AUTH_TOKEN=your-twilio-auth-token
+TWILIO_FROM_NUMBER=+10000000000
 ```
 
 > **Note:** Never expose the Supabase `service_role` key in client environment variables. All operations in the application are secured by database-level Row Level Security (RLS) policies.
@@ -90,7 +93,9 @@ NEXT_PUBLIC_SITE_URL=http://localhost:3000
 
 In your Supabase project's **SQL Editor**, run all SQL migration scripts located in `supabase/migrations/` sequentially in ascending numeric order:
 
-- `001_billing_schema.sql` through `027_net_sales_and_returns_summary.sql`.
+- All SQL migration scripts in `supabase/migrations/` through `030_operations_workflows.sql`.
+
+The latest operations migration adds purchase order receiving, batch snapshots, register closes, SMS consent and delivery logs. SMS receipts require the Twilio variables above; without them, checkout still completes and reports that the SMS was not sent.
 
 ---
 
@@ -270,6 +275,7 @@ All schema changes and security policies are versioned in `supabase/migrations/`
    - `NEXT_PUBLIC_SUPABASE_URL`
    - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
    - `NEXT_PUBLIC_SITE_URL` (e.g. `https://billing.sreerama.com`)
+   - `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, and `TWILIO_FROM_NUMBER` (to enable opt-in invoice SMS)
 4. In your Supabase Dashboard under **Authentication → URL Configuration**, add your production domain to the **Redirect URLs**.
 5. Deploy.
 

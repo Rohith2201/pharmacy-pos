@@ -34,7 +34,7 @@ export function SettingsPanel({
   onSaved: () => void;
   initialStoreId?: string;
 }) {
-  const { branches } = useApp();
+  const { branches, notify, updateNotification } = useApp();
   const client = useMemo(() => createSupabaseBrowserClient(), []);
 
   const isAdmin = profile?.role === "admin";
@@ -212,6 +212,7 @@ export function SettingsPanel({
 
     setSaving(true);
     setMessage(null);
+    const notificationId = notify({ type: "loading", title: "Saving store details", message: "Updating branch settings…" });
 
     try {
       if (isAdmin) {
@@ -293,11 +294,13 @@ export function SettingsPanel({
         }
       }
 
-      setMessage({ type: "success", text: "Store details saved successfully." });
+      setMessage(null);
+      updateNotification(notificationId, { type: "success", title: "Store details saved", message: "Branch settings have been updated." });
       onSaved();
     } catch (err: unknown) {
       const errorMessage = err instanceof Error ? err.message : "Failed to save store details.";
       setMessage({ type: "error", text: errorMessage });
+      updateNotification(notificationId, { type: "error", title: "Store details not saved", message: errorMessage });
     } finally {
       setSaving(false);
     }
@@ -314,6 +317,7 @@ export function SettingsPanel({
 
     setSaving(true);
     setMessage(null);
+    const notificationId = notify({ type: "loading", title: "Saving invoice settings", message: "Updating invoice formatting…" });
 
     try {
       if (typeof window !== "undefined") {
@@ -417,11 +421,13 @@ export function SettingsPanel({
         }
       }
 
-      setMessage({ type: "success", text: "Invoice formatting options saved successfully." });
+      setMessage(null);
+      updateNotification(notificationId, { type: "success", title: "Invoice settings saved", message: "Invoice formatting has been updated." });
       onSaved();
     } catch (err: unknown) {
       const errorMessage = err instanceof Error ? err.message : "Failed to save invoice options.";
       setMessage({ type: "error", text: errorMessage });
+      updateNotification(notificationId, { type: "error", title: "Invoice settings not saved", message: errorMessage });
     } finally {
       setSaving(false);
     }
@@ -432,6 +438,7 @@ export function SettingsPanel({
     e.preventDefault();
     setSaving(true);
     setMessage(null);
+    const notificationId = notify({ type: "loading", title: "Saving preferences", message: "Applying your settings…" });
 
     try {
       // 1. Save to localStorage immediately
@@ -464,10 +471,12 @@ export function SettingsPanel({
         }
       }
 
-      setMessage({ type: "success", text: "User preferences updated and applied." });
+      setMessage(null);
+      updateNotification(notificationId, { type: "success", title: "Preferences saved", message: "Your settings have been applied." });
     } catch (err: unknown) {
       const errorMessage = err instanceof Error ? err.message : "Failed to save preferences.";
       setMessage({ type: "error", text: errorMessage });
+      updateNotification(notificationId, { type: "error", title: "Preferences not saved", message: errorMessage });
     } finally {
       setSaving(false);
     }

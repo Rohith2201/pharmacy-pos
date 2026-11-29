@@ -8,6 +8,7 @@ import { createSupabaseBrowserClient } from "@/lib/supabase";
 import { SalesReturnModal } from "@/components/sales-return-modal";
 import { useRecordsPagination } from "@/components/records-pagination";
 import { RecordsFilterBar } from "@/components/records-filter-bar";
+import { useApp } from "@/components/app-provider";
 
 export function History({
   invoices,
@@ -20,6 +21,7 @@ export function History({
   activeStoreId?: string;
   onChanged: () => void;
 }) {
+  const { notify, updateNotification } = useApp();
   const client = useMemo(() => createSupabaseBrowserClient(), []);
   const [returnInvoice, setReturnInvoice] = useState<Invoice | null>(null);
   const [search, setSearch] = useState("");
@@ -29,7 +31,7 @@ export function History({
   const [toDate, setToDate] = useState("");
   const [selected, setSelected] = useState<{
     invoice: Invoice;
-    items: (InvoiceItem & { batch?: string })[];
+    items: (InvoiceItem & { batch?: string; expiry_date?: string | null })[];
     settings?: {
       address: string;
       phone_number?: string | null;
@@ -62,16 +64,22 @@ export function History({
   async function cancel(id: string) {
     const reason = prompt("Reason for cancellation:");
     if (!reason || !client) return;
+    const notificationId = notify({ type: "loading", title: "Cancelling invoice", message: "Restoring stock and recording the cancellation…" });
     const { error } = await client.rpc("cancel_invoice", {
       invoice_id_input: id,
       cancel_reason_input: reason,
     });
-    if (error) alert(error.message);
-    else onChanged();
+    if (error) {
+      alert(error.message);
+      updateNotification(notificationId, { type: "error", title: "Invoice not cancelled", message: error.message });
+    } else {
+      updateNotification(notificationId, { type: "success", title: "Invoice cancelled", message: "Stock was restored and the cancellation was logged." });
+      onChanged();
+    }
   }
   function downloadInvoice(
     invoice: Invoice,
-    items: (InvoiceItem & { batch?: string })[],
+    items: (InvoiceItem & { batch?: string; expiry_date?: string | null })[],
     settings?: {
       address: string;
       phone_number?: string | null;
@@ -539,7 +547,7 @@ export function History({
       client
         .from("invoice_items")
         .select(
-          "product_id,product_name,hsn_code,gst_rate,price,quantity,taxable_value,cgst,sgst,line_total",
+          "product_id,product_name,hsn_code,gst_rate,price,quantity,taxable_value,cgst,sgst,line_total,batch,expiry_date",
         )
         .eq("invoice_id", invoice.id),
       client
@@ -558,23 +566,7 @@ export function History({
     if (error || invoiceError || settingsError)
       alert((error || invoiceError || settingsError)?.message);
     else {
-      const productIds = (data || [])
-        .map((item) => item.product_id)
-        .filter((id): id is string => Boolean(id));
-      const { data: products, error: productsError } = productIds.length
-        ? await client.from("products").select("id,batch").in("id", productIds)
-        : { data: [], error: null };
-      if (productsError) {
-        alert(productsError.message);
-        return;
-      }
-      const batches = new Map(
-        (products || []).map((product) => [product.id, product.batch || ""]),
-      );
-      const items = (data || []).map((item) => ({
-        ...item,
-        batch: batches.get(item.product_id) || "",
-      }));
+      const items = (data || []) as (InvoiceItem & { batch?: string; expiry_date?: string | null })[];
       const completeInvoice = { ...invoice, ...invoiceDetails };
       setSelected({
         invoice: completeInvoice,
@@ -787,7 +779,8 @@ export function History({
                         )}
                       </td>
                       <td className="px-3 py-3 text-xs text-slate-500">
-                        {item.batch || "—"}
+                        <span>{item.batch || "—"}</span>
+                        {item.expiry_date && <span className="block text-[10px] text-slate-400">Exp {item.expiry_date}</span>}
                       </td>
                       <td className="px-3 py-3 text-center">
                         <span className="inline-flex items-center rounded-md bg-blue-50 px-2.5 py-1 text-xs font-bold text-blue-700 dark:bg-blue-950/40 dark:text-blue-300">

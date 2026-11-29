@@ -8,6 +8,7 @@ import { BarcodeScanner } from "@/components/barcode-scanner";
 import { ProductLabelScanner } from "@/components/product-label-scanner";
 import { useRecordsPagination } from "@/components/records-pagination";
 import { RecordsFilterBar } from "@/components/records-filter-bar";
+import { useApp } from "@/components/app-provider";
 
 export function Products({
   products,
@@ -22,6 +23,7 @@ export function Products({
   branches: { id: string; name: string }[];
   onChanged: () => void;
 }) {
+  const { notify, updateNotification } = useApp();
   const client = useMemo(() => createSupabaseBrowserClient(), []);
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
@@ -95,13 +97,14 @@ export function Products({
     if (!client) return;
     const selectedStoreId = allBranches ? targetStoreId : storeId;
     if (!selectedStoreId) {
-      alert("Your account is not linked to a store yet.");
+      notify({ type: "error", title: "Product not added", message: "Your account is not linked to a store yet." });
       return;
     }
     if (expiryDate < manufacturingDate) {
-      alert("Expiry date must be on or after the manufacturing date.");
+      notify({ type: "error", title: "Check product dates", message: "Expiry date must be on or after the manufacturing date." });
       return;
     }
+    const notificationId = notify({ type: "loading", title: "Adding product", message: "Saving product details…" });
     const { error } = await client.from("products").insert({
       store_id: selectedStoreId,
       name,
@@ -118,8 +121,10 @@ export function Products({
       stock: Number(stock),
       low_stock_threshold: 5,
     });
-    if (error) alert(error.message);
-    else {
+    if (error) {
+      updateNotification(notificationId, { type: "error", title: "Product not added", message: error.message });
+    } else {
+      updateNotification(notificationId, { type: "success", title: "Product added", message: `${name} is now in inventory.` });
       setShowAdd(false);
       setName("");
       setBarcode("");
@@ -143,21 +148,27 @@ export function Products({
       !window.confirm(`Remove ${product.name} from this product list?`)
     )
       return;
+    const notificationId = notify({ type: "loading", title: "Removing product", message: `Archiving ${product.name}…` });
     const { error } = await client
       .from("products")
       .update({ active: false })
       .eq("id", product.id);
-    if (error) alert(error.message);
-    else onChanged();
+    if (error) {
+      updateNotification(notificationId, { type: "error", title: "Product not removed", message: error.message });
+    } else {
+      updateNotification(notificationId, { type: "success", title: "Product removed", message: `${product.name} was archived.` });
+      onChanged();
+    }
   }
 
   async function update(e: FormEvent) {
     e.preventDefault();
     if (!client || !editing) return;
     if (editExpiryDate < editManufacturingDate || Number(editStock) < 0) {
-      alert("Check the dates and stock value.");
+      notify({ type: "error", title: "Check product details", message: "Expiry must be on or after manufacture, and stock cannot be negative." });
       return;
     }
+    const notificationId = notify({ type: "loading", title: "Updating product", message: "Saving product changes…" });
     const { error } = await client
       .from("products")
       .update({
@@ -175,8 +186,10 @@ export function Products({
         stock: Number(editStock),
       })
       .eq("id", editing.id);
-    if (error) alert(error.message);
-    else {
+    if (error) {
+      updateNotification(notificationId, { type: "error", title: "Product not updated", message: error.message });
+    } else {
+      updateNotification(notificationId, { type: "success", title: "Product updated", message: `${editName} was saved.` });
       setEditing(null);
       onChanged();
     }

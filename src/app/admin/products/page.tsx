@@ -11,7 +11,7 @@ import { RecordsFilterBar } from "@/components/records-filter-bar";
 type AdminProduct = Product & { store_id: string; store_name: string };
 
 export default function AdminProductsPage() {
-  const { client, branches, profile } = useApp();
+  const { client, branches, profile, notify, updateNotification } = useApp();
   const [products, setProducts] = useState<AdminProduct[]>([]);
   const [branchFilter, setBranchFilter] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
@@ -99,13 +99,18 @@ export default function AdminProductsPage() {
       !window.confirm(`Remove ${product.name} from ${product.store_name}?`)
     )
       return;
+    const notificationId = notify({ type: "loading", title: "Removing product", message: `Archiving ${product.name}…` });
     const { error: deleteError } = await client
       .from("products")
       .update({ active: false })
       .eq("id", product.id);
-    if (deleteError) setError(deleteError.message);
+    if (deleteError) {
+      setError(deleteError.message);
+      updateNotification(notificationId, { type: "error", title: "Product not removed", message: deleteError.message });
+    }
     else {
       setMessage("Product removed.");
+      updateNotification(notificationId, { type: "success", title: "Product removed", message: `${product.name} was archived.` });
       if (selectedId === product.id) setSelectedId("");
       await load();
     }
@@ -126,14 +131,19 @@ export default function AdminProductsPage() {
       setError("Select a product and enter a non-zero quantity with a reason.");
       return;
     }
+    const notificationId = notify({ type: "loading", title: "Adjusting stock", message: "Recording the inventory change…" });
     const { error: rpcError } = await client.rpc("admin_adjust_stock", {
       target_product_id: selectedProduct.id,
       quantity_change_input: delta,
       reason_input: reason,
     });
-    if (rpcError) setError(rpcError.message);
+    if (rpcError) {
+      setError(rpcError.message);
+      updateNotification(notificationId, { type: "error", title: "Stock adjustment failed", message: rpcError.message });
+    }
     else {
       setMessage("Stock adjusted successfully.");
+      updateNotification(notificationId, { type: "success", title: "Stock adjusted", message: "The inventory movement was recorded." });
       setQuantity("");
       setReason("");
       await load();
@@ -158,6 +168,7 @@ export default function AdminProductsPage() {
       setError("Check the dates and stock value.");
       return;
     }
+    const notificationId = notify({ type: "loading", title: "Updating product", message: "Saving product changes…" });
     const { error: updateError } = await client
       .from("products")
       .update({
@@ -175,9 +186,13 @@ export default function AdminProductsPage() {
         stock: Number(editStock),
       })
       .eq("id", selectedProduct.id);
-    if (updateError) setError(updateError.message);
+    if (updateError) {
+      setError(updateError.message);
+      updateNotification(notificationId, { type: "error", title: "Product not updated", message: updateError.message });
+    }
     else {
       setMessage("Product details updated.");
+      updateNotification(notificationId, { type: "success", title: "Product updated", message: `${editName} was saved.` });
       await load();
       chooseProduct(editName.trim());
     }
@@ -192,6 +207,7 @@ export default function AdminProductsPage() {
       setError("Choose a branch before adding a product.");
       return;
     }
+    const notificationId = notify({ type: "loading", title: "Adding product", message: "Saving product to the selected branch…" });
     const { error: insertError } = await client.from("products").insert({
       store_id: addBranch,
       name: String(form.get("name") || "").trim(),
@@ -208,9 +224,13 @@ export default function AdminProductsPage() {
       stock: Number(form.get("stock") || 0),
       low_stock_threshold: 5,
     });
-    if (insertError) setError(insertError.message);
+    if (insertError) {
+      setError(insertError.message);
+      updateNotification(notificationId, { type: "error", title: "Product not added", message: insertError.message });
+    }
     else {
       setMessage("Product added to the selected branch.");
+      updateNotification(notificationId, { type: "success", title: "Product added", message: "Product is now available in the selected branch." });
       event.currentTarget.reset();
       await load();
     }

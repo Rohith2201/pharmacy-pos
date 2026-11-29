@@ -39,6 +39,7 @@ type ReturnRecord = {
     product_name: string;
     hsn_code?: string;
     batch?: string;
+    expiry_date?: string;
     unit_price: number;
     quantity_returned: number;
     refund_amount: number;
@@ -165,6 +166,8 @@ export function ReturnsPanel({
           sales_return_items(
             product_name,
             hsn_code,
+            batch,
+            expiry_date,
             unit_price,
             quantity_returned,
             refund_amount,
@@ -215,6 +218,8 @@ export function ReturnsPanel({
         sales_return_items?: Array<{
           product_name: string;
           hsn_code: string;
+          batch?: string | null;
+          expiry_date?: string | null;
           unit_price: number;
           quantity_returned: number;
           refund_amount: number;
@@ -249,6 +254,8 @@ export function ReturnsPanel({
           items: (r.sales_return_items || []).map((i) => ({
             product_name: i.product_name,
             hsn_code: i.hsn_code,
+            batch: i.batch || undefined,
+            expiry_date: i.expiry_date || undefined,
             unit_price: Number(i.unit_price) || 0,
             quantity_returned: Number(i.quantity_returned) || 0,
             refund_amount: Number(i.refund_amount) || 0,
@@ -668,6 +675,7 @@ export function ReturnsPanel({
                           >
                             <Pill size={10} className="text-rose-500" />
                             {i.product_name}
+                            {i.batch && <span className="text-slate-400">· {i.batch}</span>}
                             <span className="font-bold text-rose-600 dark:text-rose-400">
                               ×{i.quantity_returned}
                             </span>
@@ -790,7 +798,7 @@ export function ReturnsPanel({
                           {i.product_name}
                         </p>
                         <p className="text-[10px] text-slate-400">
-                          {inr(i.unit_price)} × {i.quantity_returned} units
+                          {inr(i.unit_price)} × {i.quantity_returned} units{i.batch ? ` · Batch ${i.batch}` : ""}{i.expiry_date ? ` · Exp ${i.expiry_date}` : ""}
                         </p>
                       </div>
                       <p className="font-bold text-slate-900 dark:text-slate-100">

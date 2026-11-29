@@ -10,6 +10,7 @@ export type Product = {
   price: number;
   gst_rate: number;
   stock: number;
+  low_stock_threshold?: number;
   active: boolean;
   hsn_code: string;
   schedule_type?: "H1" | "H" | null;
